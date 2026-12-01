@@ -73,6 +73,15 @@ func newRouterPlatform() platform {
 	return p
 }
 
+func (p *darwinPlatform) forLink(l link) forwardingPlatform {
+	if p.router {
+		return p
+	}
+	child := newPlatform().(*darwinPlatform)
+	child.anchor = fmt.Sprintf("%s-%s", p.anchor, l.Interface)
+	return child
+}
+
 func (p *darwinPlatform) detectRouter(env Environment) (link, error) {
 	tun, err := net.InterfaceByName(env.TunDevice)
 	if err != nil || tun.Flags&net.FlagUp == 0 {
@@ -148,33 +157,51 @@ func command(input string, args ...string) (string, error) {
 	return stdout.String(), nil
 }
 
-func (p *darwinPlatform) detect(env Environment) (link, error) {
+func (p *darwinPlatform) detect(env Environment) ([]link, error) {
 	if os.Geteuid() != 0 {
-		return link{}, errors.New("permissionRequired")
+		return nil, errors.New("permissionRequired")
 	}
 	if p.router {
-		return p.detectRouter(env)
+		l, err := p.detectRouter(env)
+		if err != nil {
+			return nil, err
+		}
+		return []link{l}, nil
 	}
+	links, err := p.sharedLinks(env)
+	if err != nil {
+		return nil, err
+	}
+	info, err := command("", "/sbin/pfctl", "-s", "info")
+	if err != nil || !strings.Contains(info, "Status: Enabled") {
+		return nil, fmt.Errorf("%w: PF is not currently available", errPlatformTemporary)
+	}
+	return links, nil
+}
+
+// Read-only discovery. Only subnets published by Apple's Internet Sharing
+// and matching an actual gateway address qualify, regardless of bridge number.
+func (p *darwinPlatform) sharedLinks(env Environment) ([]link, error) {
 	// Extract only the two public sharing fields. The full preferences plist
 	// also contains NSData (the hotspot password), which cannot become JSON.
 	const preferences = "/Library/Preferences/SystemConfiguration/com.apple.nat.plist"
 	nat, err := p.reads.read([]string{preferences}, "", 0, "/usr/bin/plutil", "-extract", "NAT.Enabled", "raw", "-o", "-", preferences)
 	if err != nil {
-		return link{}, fmt.Errorf("%w: read Internet Sharing preference", errPlatformTemporary)
+		return nil, fmt.Errorf("%w: read Internet Sharing preference", errPlatformTemporary)
 	}
 	if enabled := strings.TrimSpace(nat); enabled != "1" && enabled != "true" {
-		return link{}, errors.New("sharingRequired")
+		return nil, errors.New("sharingRequired")
 	}
 	device, err := p.reads.read([]string{preferences}, "", 0, "/usr/bin/plutil", "-extract", "NAT.SharingDevices.0", "raw", "-o", "-", preferences)
 	if err != nil {
-		return link{}, fmt.Errorf("%w: read shared interface", errPlatformTemporary)
+		return nil, fmt.Errorf("%w: read shared interface", errPlatformTemporary)
 	}
 	if strings.TrimSpace(device) == "" {
-		return link{}, errors.New("sharingRequired")
+		return nil, errors.New("sharingRequired")
 	}
 	b, err := p.reads.read([]string{"/etc/bootpd.plist"}, "", 0, "/usr/bin/plutil", "-convert", "json", "-o", "-", "/etc/bootpd.plist")
 	if err != nil {
-		return link{}, fmt.Errorf("%w: read sharing subnet", errPlatformTemporary)
+		return nil, fmt.Errorf("%w: read sharing subnet", errPlatformTemporary)
 	}
 	var subnets struct {
 		Subnets []struct {
@@ -184,7 +211,7 @@ func (p *darwinPlatform) detect(env Environment) (link, error) {
 		}
 	}
 	if json.Unmarshal([]byte(b), &subnets) != nil {
-		return link{}, errors.New("sharingRequired")
+		return nil, fmt.Errorf("%w: malformed sharing subnet list", errPlatformTemporary)
 	}
 	var links []link
 	var hostAddresses []string
@@ -239,6 +266,8 @@ func (p *darwinPlatform) detect(env Environment) (link, error) {
 			v6 = append(v6, ip.String())
 			v6Networks = append(v6Networks, prefix.Masked().String())
 		}
+		sort.Strings(v6)
+		sort.Strings(v6Networks)
 		for _, a := range addresses {
 			prefix, err := netip.ParsePrefix(a.String())
 			if err != nil || !prefix.Addr().Is4() || prefix.Addr().String() != s.Router {
@@ -247,14 +276,34 @@ func (p *darwinPlatform) detect(env Environment) (link, error) {
 			links = append(links, link{Interface: s.Interface, Address: prefix.Addr(), Network: prefix.Masked(), IPv6: strings.Join(v6, " "), IPv6Networks: strings.Join(v6Networks, " "), HostAddresses: strings.Join(hostAddresses, " "), DNSInterfaces: strings.Join(members, " "), TunDevice: env.TunDevice, TunAddress: env.TunAddress})
 		}
 	}
-	if len(links) != 1 {
-		return link{}, errors.New("sharingRequired")
+	return sharingNetworks(links)
+}
+
+func sharingNetworks(links []link) ([]link, error) {
+	if len(links) == 0 {
+		return nil, errors.New("sharingRequired")
 	}
-	info, err := command("", "/sbin/pfctl", "-s", "info")
-	if err != nil || !strings.Contains(info, "Status: Enabled") {
-		return link{}, fmt.Errorf("%w: PF is not currently available", errPlatformTemporary)
+	for i, l := range links {
+		if !l.Network.IsValid() || !l.Network.Addr().Is4() || l.Network.Bits() == 0 || !l.Network.Contains(l.Address) {
+			return nil, errors.New("invalid sharing subnet")
+		}
+		var peers []string
+		for j, other := range links {
+			if i == j {
+				continue
+			}
+			// PF state retirement is scoped by client subnet. Never attach
+			// competing gateways for duplicate interfaces or overlapping subnets.
+			if l.Interface == other.Interface || l.Network.Overlaps(other.Network) {
+				return nil, errors.New("ambiguous sharing subnets")
+			}
+			peers = append(peers, other.Network.String())
+			peers = append(peers, strings.Fields(other.IPv6Networks)...)
+		}
+		sort.Strings(peers)
+		links[i].PeerNetworks = strings.Join(peers, " ")
 	}
-	return links[0], nil
+	return links, nil
 }
 
 func (p *darwinPlatform) install(l link, port int) error {
@@ -459,7 +508,18 @@ func (p *darwinPlatform) cleanOrphans() error {
 		if !strings.HasPrefix(name, prefix) {
 			continue
 		}
-		pid, err := strconv.Atoi(strings.TrimPrefix(name, prefix))
+		owner := strings.TrimPrefix(name, prefix)
+		if !p.router {
+			// Accept previous single-bridge anchors and this version's
+			// per-bridge names. Other names belong to neither implementation.
+			var iface string
+			var hasBridge bool
+			owner, iface, hasBridge = strings.Cut(owner, "-")
+			if hasBridge && !bridgeName.MatchString(iface) {
+				continue
+			}
+		}
+		pid, err := strconv.Atoi(owner)
 		if err != nil || pid <= 1 || unix.Kill(pid, 0) != unix.ESRCH {
 			continue
 		}

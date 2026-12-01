@@ -27,15 +27,17 @@ func TestDarwinPFReadOnlyPreflight(t *testing.T) {
 	}
 	env := Environment{Running: true, DNSReady: true, TunDevice: "utun4", TunAddress: testLink().TunAddress}
 	p := newPlatform().(*darwinPlatform)
-	l, err := p.detect(env)
+	links, err := p.detect(env)
 	if err != nil {
 		t.Skipf("no active Internet Sharing for syntax check: %v", err)
 	}
-	raw, err := rules(l, 23456)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = command(raw, "/sbin/pfctl", "-n", "-a", p.anchor, "-f", "-"); err != nil {
-		t.Fatal(err)
+	for _, l := range links {
+		raw, err := rules(l, 23456)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = command(raw, "/sbin/pfctl", "-n", "-a", p.forLink(l).(*darwinPlatform).anchor, "-f", "-"); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

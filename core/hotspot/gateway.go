@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/netip"
 	"regexp"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -49,6 +51,7 @@ type link struct {
 	IPv6Networks  string
 	HostAddresses string
 	DNSInterfaces string
+	PeerNetworks  string
 	TunDevice     string
 	TunAddress    netip.Addr
 	Router        bool
@@ -67,10 +70,22 @@ func (l link) sameForwardingPath(other link) bool {
 }
 
 type platform interface {
-	detect(Environment) (link, error)
+	detect(Environment) ([]link, error)
+	forLink(link) forwardingPlatform
+}
+
+type forwardingPlatform interface {
 	install(link, int) error
 	maintain(link, int) error
 	remove() error
+}
+
+type gatewayPath struct {
+	platform forwardingPlatform
+	link     link
+	dns      *dnsListener
+	active   bool
+	dirty    bool
 }
 
 type Manager struct {
@@ -79,8 +94,7 @@ type Manager struct {
 	environment     func() Environment
 	handler         D.Handler
 	status          Status
-	link            link
-	dns             *dnsListener
+	paths           map[string]*gatewayPath
 	cancel          context.CancelFunc
 	wake            chan struct{}
 	dirty           bool
@@ -249,7 +263,7 @@ func (m *Manager) stopLocked() {
 	m.status.Enabled = false
 	m.suspended = false
 	m.deactivateLocked()
-	if !m.status.Active {
+	if !m.dirty {
 		m.status.Error = ""
 	}
 }
@@ -257,31 +271,12 @@ func (m *Manager) stopLocked() {
 func (m *Manager) deactivateLocked() {
 	// Leave the DNS service alive if removing a redirect fails. A subsequent
 	// disable retries removal rather than stranding clients at a closed port.
-	if m.platform != nil && (m.status.Active || m.dns != nil) {
-		if err := m.platform.remove(); err != nil {
-			m.dirty = true
-			m.status.Error = "cleanup: " + err.Error()
-			return
-		}
-	}
-	if m.dns != nil {
-		m.dns.close()
-		m.dns = nil
-	}
-	m.status.Active = false
-	m.link = link{}
-	m.dirty = false
+	m.reconcile(nil)
 }
 
 func (m *Manager) syncLocked() {
 	if !m.status.Enabled || m.suspended {
 		return
-	}
-	if m.dirty {
-		m.deactivateLocked()
-		if m.dirty {
-			return
-		}
 	}
 	env := m.environment()
 	if m.router {
@@ -289,58 +284,154 @@ func (m *Manager) syncLocked() {
 	}
 	if !env.Running || !env.DNSReady || !env.TunAddress.Is4() || !tunName.MatchString(env.TunDevice) {
 		m.deactivateLocked()
-		m.status.Error = "tunRequired"
+		if !m.dirty {
+			m.status.Error = "tunRequired"
+		}
 		return
 	}
-	l, err := m.platform.detect(env)
+	links, err := m.platform.detect(env)
 	if err != nil {
 		if m.status.Active && errors.Is(err, errPlatformTemporary) {
 			m.setRecoveryError(err)
 			return
 		}
 		m.deactivateLocked()
-		m.status.Error = err.Error()
-		return
-	}
-	if m.status.Active && l.sameForwardingPath(m.link) {
-		// Repair external forwarding/PF resets without closing DNS, changing
-		// its port or retiring existing hotspot/host connections. A failed
-		// health check is visible and retried; the last installed DNS stays up.
-		// Local/VPN addresses can change on the same path. The platform
-		// refreshes exclusions through the same bounded recovery mechanism.
-		err := m.platform.maintain(l, m.dns.port)
-		m.setRecoveryError(err)
-		if err == nil {
-			m.link = l
-			m.status.TunDevice = l.TunDevice
+		if !m.dirty {
+			m.status.Error = err.Error()
 		}
 		return
 	}
-	if m.status.Active {
-		m.deactivateLocked()
-		if m.dns != nil {
-			return
+	m.reconcile(links)
+}
+
+// One monitor and discovery pass serve every Apple Internet Sharing bridge.
+// A side router has one selected LAN, even if its automatic choice changes.
+func (m *Manager) reconcile(links []link) {
+	wanted := make(map[string]link, len(links))
+	for _, l := range links {
+		key := l.Interface
+		if m.router {
+			key = ""
+		}
+		wanted[key] = l
+	}
+	if m.paths == nil {
+		m.paths = make(map[string]*gatewayPath)
+	}
+	var errs []error
+	var pending []netip.Prefix
+	failedCleanup := make(map[string]bool)
+	// Apple may reassign an old subnet to a different port in the same
+	// update. Detach obsolete paths before installing any replacement.
+	for key, path := range m.paths {
+		l, keep := wanted[key]
+		if keep && !path.dirty && (!path.active || l.sameForwardingPath(path.link)) {
+			continue
+		}
+		if err := path.remove(); err != nil {
+			errs = append(errs, err)
+			pending = append(pending, path.link.Network)
+			failedCleanup[key] = true
+		} else if !keep {
+			delete(m.paths, key)
 		}
 	}
-	if m.dns == nil {
-		m.link = l
-		m.dns, err = listenDNS(l, m.handler)
-		if err != nil {
-			m.status.Error = "dns: " + err.Error()
-			return
+	for key, l := range wanted {
+		path := m.paths[key]
+		if failedCleanup[key] || ((path == nil || !path.active) && slices.ContainsFunc(pending, l.Network.Overlaps)) {
+			continue
 		}
-	}
-	if err = m.platform.install(l, m.dns.port); err != nil {
-		m.deactivateLocked()
-		m.status.Error = "pf: " + err.Error()
-		return
+		if path == nil {
+			path = &gatewayPath{platform: m.platform.forLink(l)}
+			m.paths[key] = path
+		}
+		if err := path.apply(l, m.handler); err != nil {
+			if len(wanted) > 1 {
+				err = fmt.Errorf("%s: %w", l.Interface, err)
+			}
+			errs = append(errs, err)
+		}
 	}
 	m.dirty = false
-	m.link = l
-	m.status = Status{Supported: true, Enabled: true, Active: true, Interface: l.Interface, Address: l.Address.String(), Network: l.Network.String(), TunDevice: l.TunDevice}
-	if m.router {
-		m.status.IPv6Gateway, m.status.IPv6DNS = l.routerIPv6Addresses()
+	var active []link
+	for _, path := range m.paths {
+		m.dirty = m.dirty || path.dirty
+		if path.active {
+			active = append(active, path.link)
+		}
 	}
+	// Older UIs show one address. Prefer the Wi-Fi gateway even when a
+	// Thunderbolt share has a lower bridge number or no cable connected.
+	sort.Slice(active, func(i, j int) bool {
+		a, b := active[i], active[j]
+		aw, bw := isWiFiShare(a), isWiFiShare(b)
+		if aw != bw {
+			return aw
+		}
+		return a.Interface < b.Interface
+	})
+	status := Status{Supported: m.status.Supported, Enabled: m.status.Enabled, Active: len(active) != 0}
+	if status.Active {
+		l := active[0]
+		status.Interface, status.Address, status.Network, status.TunDevice = l.Interface, l.Address.String(), l.Network.String(), l.TunDevice
+		if m.router {
+			status.IPv6Gateway, status.IPv6DNS = l.routerIPv6Addresses()
+		} else {
+			for _, l := range active {
+				status.Interfaces = append(status.Interfaces, LANInterface{Name: l.Interface, Address: l.Address.String(), Network: l.Network.String()})
+			}
+		}
+	}
+	sort.Slice(errs, func(i, j int) bool { return errs[i].Error() < errs[j].Error() })
+	if err := errors.Join(errs...); err != nil {
+		status.Error = err.Error()
+		if status.Active && status.Error != m.status.Error {
+			log.Warnln("[Gateway] %s", status.Error)
+		}
+	}
+	m.status = status
+}
+
+func isWiFiShare(l link) bool {
+	for _, member := range strings.Fields(l.DNSInterfaces) {
+		if strings.HasPrefix(member, "ap") {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *gatewayPath) remove() error {
+	if p.dns != nil {
+		if err := p.platform.remove(); err != nil {
+			p.dirty = true
+			return fmt.Errorf("cleanup: %w", err)
+		}
+		p.dns.close()
+		p.dns = nil
+	}
+	p.active, p.dirty = false, false
+	return nil
+}
+
+func (p *gatewayPath) apply(l link, handler D.Handler) error {
+	if p.active {
+		if err := p.platform.maintain(l, p.dns.port); err != nil {
+			return fmt.Errorf("recovery: %w", err)
+		}
+		p.link = l
+		return nil
+	}
+	dns, err := listenDNS(l, handler)
+	if err != nil {
+		return fmt.Errorf("dns: %w", err)
+	}
+	p.dns, p.link = dns, l
+	if err := p.platform.install(l, dns.port); err != nil {
+		return errors.Join(fmt.Errorf("pf: %w", err), p.remove())
+	}
+	p.active = true
+	return nil
 }
 
 func (m *Manager) setRecoveryError(err error) {
@@ -378,17 +469,24 @@ func rules(l link, port int) (string, error) {
 	}
 	// No rule matches a host-originated packet. Redirect to the hotspot address,
 	// not loopback, avoiding platform-specific translated-loopback semantics.
-	var local6 []string
+	var localNetworks []string
 	for _, raw := range strings.Fields(l.IPv6Networks) {
 		prefix, err := netip.ParsePrefix(raw)
 		if err != nil || !prefix.Addr().Is6() {
 			return "", errors.New("invalid hotspot IPv6 network")
 		}
-		local6 = append(local6, prefix.Masked().String())
+		localNetworks = append(localNetworks, prefix.Masked().String())
 	}
 	extra := ""
-	if len(local6) > 0 {
-		extra = ", " + strings.Join(local6, ", ")
+	for _, raw := range strings.Fields(l.PeerNetworks) {
+		prefix, err := netip.ParsePrefix(raw)
+		if err != nil || prefix.Bits() == 0 {
+			return "", errors.New("invalid peer sharing network")
+		}
+		localNetworks = append(localNetworks, prefix.Masked().String())
+	}
+	if len(localNetworks) > 0 {
+		extra = ", " + strings.Join(localNetworks, ", ")
 	}
 	interfaces := []string{l.Interface}
 	for _, name := range strings.Fields(l.DNSInterfaces) {
