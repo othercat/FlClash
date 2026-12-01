@@ -26,7 +26,7 @@ func TestPendingIntentUsesSlowChecksAndResumesOnStart(t *testing.T) {
 		t.Fatalf("start did not immediately restore sharing: %+v", s)
 	}
 	m.Suspend()
-	if s = m.Status(); !s.Enabled || s.Active || m.dns != nil || m.checkIntervalLocked() != time.Minute {
+	if s = m.Status(); !s.Enabled || s.Active || testDNS(m) != nil || m.checkIntervalLocked() != time.Minute {
 		t.Fatalf("temporary stop lost intent or kept forwarding: %+v", s)
 	}
 	m.SetEnabled(true)
@@ -56,7 +56,7 @@ func TestInitialMissingSharingKeepsIntentAndCleanupIsRetried(t *testing.T) {
 	m.Resume()
 	p.removeErr = errors.New("concurrent PF update")
 	m.Suspend()
-	if !m.Status().Enabled || !m.dirty || m.dns == nil {
+	if !m.Status().Enabled || !m.dirty || testDNS(m) == nil {
 		t.Fatal("cleanup failure lost intent or stranded DNS")
 	}
 	p.removeErr = nil

@@ -118,8 +118,8 @@ func TestRouterIPv4ModeDoesNotToggleHotspot(t *testing.T) {
 	if s := router.SetRouter(true, "127.0.0.1"); !s.Active || !hotspot.Status().Active {
 		t.Fatalf("mode isolation/start: %+v", s)
 	}
-	dns := router.dns
-	if s := router.SetRouter(true, "127.0.0.2"); s.Error != "disableBeforeChanging" || router.dns != dns || p.installs != 1 {
+	dns := testDNS(router)
+	if s := router.SetRouter(true, "127.0.0.2"); s.Error != "disableBeforeChanging" || testDNS(router) != dns || p.installs != 1 {
 		t.Fatal("live gateway address changed")
 	}
 	if s := router.SetRouter(false, ""); s.Active || !hotspot.Status().Active {

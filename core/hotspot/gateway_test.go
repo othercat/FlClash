@@ -23,10 +23,11 @@ type fakePlatform struct {
 	installs, removes, maintains                  int
 }
 
-func (f *fakePlatform) detect(Environment) (link, error) { return f.link, f.detectErr }
-func (f *fakePlatform) install(link, int) error          { f.installs++; return f.installErr }
-func (f *fakePlatform) maintain(link, int) error         { f.maintains++; return f.maintainErr }
-func (f *fakePlatform) remove() error                    { f.removes++; return f.removeErr }
+func (f *fakePlatform) detect(Environment) ([]link, error) { return []link{f.link}, f.detectErr }
+func (f *fakePlatform) forLink(link) forwardingPlatform    { return f }
+func (f *fakePlatform) install(link, int) error            { f.installs++; return f.installErr }
+func (f *fakePlatform) maintain(link, int) error           { f.maintains++; return f.maintainErr }
+func (f *fakePlatform) remove() error                      { f.removes++; return f.removeErr }
 
 func TestActiveGatewayMaintainsRulesWithoutReplacingDNS(t *testing.T) {
 	p := &fakePlatform{link: testLink()}
@@ -35,16 +36,16 @@ func TestActiveGatewayMaintainsRulesWithoutReplacingDNS(t *testing.T) {
 		t.Fatal("enable failed")
 	}
 	defer m.Close()
-	dns := m.dns
+	dns := testDNS(m)
 	port := dns.port
 	p.maintainErr = errors.New("forwarding recovery cooling down")
 	s := m.SetEnabled(true)
-	if p.maintains != 1 || m.dns != dns || m.dns.port != port || p.installs != 1 || p.removes != 0 || !s.Active || s.Error == "" {
+	if p.maintains != 1 || testDNS(m) != dns || testDNS(m).port != port || p.installs != 1 || p.removes != 0 || !s.Active || s.Error == "" {
 		t.Fatalf("transient repair displaced the session: %+v, checks=%d", s, p.maintains)
 	}
 	p.maintainErr = nil
 	s = m.SetEnabled(true)
-	if !s.Active || s.Error != "" || m.dns != dns || p.maintains != 2 || p.installs != 1 || p.removes != 0 {
+	if !s.Active || s.Error != "" || testDNS(m) != dns || p.maintains != 2 || p.installs != 1 || p.removes != 0 {
 		t.Fatalf("recovery did not preserve the session: %+v", s)
 	}
 }
@@ -69,7 +70,7 @@ func TestGatewayDoesNotRepairWhenSharingOrTunIsOff(t *testing.T) {
 			m.mu.Lock()
 			m.syncLocked()
 			m.mu.Unlock()
-			if p.maintains != 0 || m.Status().Active || m.dns != nil {
+			if p.maintains != 0 || m.Status().Active || testDNS(m) != nil {
 				t.Fatalf("repair ran after %s was turned off: %+v", condition, m.Status())
 			}
 		})
@@ -83,15 +84,15 @@ func TestGatewayPreservesDNSAcrossTemporaryPFDisable(t *testing.T) {
 		t.Fatal("enable failed")
 	}
 	defer m.Close()
-	dns := m.dns
+	dns := testDNS(m)
 	p.detectErr = fmt.Errorf("%w: PF disabled during external reload", errPlatformTemporary)
 	s := m.SetEnabled(true)
-	if !s.Active || s.Error == "" || m.dns != dns || p.removes != 0 || p.maintains != 0 || p.installs != 1 {
+	if !s.Active || s.Error == "" || testDNS(m) != dns || p.removes != 0 || p.maintains != 0 || p.installs != 1 {
 		t.Fatal("temporary PF outage changed DNS, states or forwarding")
 	}
 	p.detectErr = nil
 	s = m.SetEnabled(true)
-	if !s.Active || s.Error != "" || m.dns != dns || p.maintains != 1 {
+	if !s.Active || s.Error != "" || testDNS(m) != dns || p.maintains != 1 {
 		t.Fatal("PF recovery did not resume the same session")
 	}
 }
@@ -103,10 +104,10 @@ func TestGatewayKeepsDNSWhenOnlyLocalAddressesChange(t *testing.T) {
 		t.Fatal("enable failed")
 	}
 	defer m.Close()
-	dns := m.dns
+	dns := testDNS(m)
 	p.link.HostAddresses = "127.0.0.1/8 10.1.2.3/32"
 	s := m.SetEnabled(true)
-	if !s.Active || s.Error != "" || m.dns != dns || p.removes != 0 || p.installs != 1 || p.maintains != 1 {
+	if !s.Active || s.Error != "" || testDNS(m) != dns || p.removes != 0 || p.installs != 1 || p.maintains != 1 {
 		t.Fatalf("address refresh restarted hotspot DNS: %+v", s)
 	}
 }
@@ -118,10 +119,10 @@ func TestGatewayCleansOldPathWhenTunChanges(t *testing.T) {
 		t.Fatal("enable failed")
 	}
 	defer m.Close()
-	dns := m.dns
+	dns := testDNS(m)
 	p.link.TunDevice = "utun8"
 	s := m.SetEnabled(true)
-	if !s.Active || s.TunDevice != "utun8" || m.dns == dns || p.removes != 1 || p.installs != 2 || p.maintains != 0 {
+	if !s.Active || s.TunDevice != "utun8" || testDNS(m) == dns || p.removes != 1 || p.installs != 2 || p.maintains != 0 {
 		t.Fatalf("TUN change incorrectly reused the old path: %+v", s)
 	}
 }
@@ -132,12 +133,21 @@ func testManager(p *fakePlatform) *Manager {
 	}, handler: D.HandlerFunc(func(w D.ResponseWriter, r *D.Msg) { m := new(D.Msg); m.SetReply(r); _ = w.WriteMsg(m) }), status: Status{Supported: true}}
 }
 
+func testDNS(m *Manager) *dnsListener {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, path := range m.paths {
+		return path.dns
+	}
+	return nil
+}
+
 func TestGatewayOwnsDNSAndRollsBackFailedInstall(t *testing.T) {
 	p := &fakePlatform{link: testLink(), installErr: errors.New("denied")}
 	m := testManager(p)
 	s := m.SetEnabled(true)
-	if s.Active || !s.Enabled || !strings.Contains(s.Error, "denied") || m.dns != nil || p.removes != 1 {
-		t.Fatalf("failed install leaked state: %+v, DNS=%v, removes=%d", s, m.dns, p.removes)
+	if s.Active || !s.Enabled || !strings.Contains(s.Error, "denied") || testDNS(m) != nil || p.removes != 1 {
+		t.Fatalf("failed install leaked state: %+v, DNS=%v, removes=%d", s, testDNS(m), p.removes)
 	}
 	p.installErr = nil
 	p.link.IPv6 = "::1"
@@ -146,7 +156,7 @@ func TestGatewayOwnsDNSAndRollsBackFailedInstall(t *testing.T) {
 	if !s.Active || !s.Enabled {
 		t.Fatalf("enable: %+v", s)
 	}
-	port := m.dns.port
+	port := testDNS(m).port
 	for _, network := range []string{"udp4", "tcp4", "udp6", "tcp6"} {
 		q := new(D.Msg)
 		q.SetQuestion("example.com.", D.TypeA)
@@ -164,7 +174,7 @@ func TestGatewayOwnsDNSAndRollsBackFailedInstall(t *testing.T) {
 		t.Fatalf("same link unnecessarily replaced rules: %d", p.installs)
 	}
 	s = m.SetEnabled(false)
-	if s.Active || s.Enabled || m.dns != nil {
+	if s.Active || s.Enabled || testDNS(m) != nil {
 		t.Fatalf("disable leaked state: %+v", s)
 	}
 	c, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", stringPort(port)), time.Second)
@@ -195,12 +205,12 @@ func TestGatewayRetainsDNSWhileCleanupNeedsRetry(t *testing.T) {
 	}
 	p.removeErr = errors.New("busy")
 	s := m.SetEnabled(false)
-	if !s.Active || m.dns == nil || !strings.Contains(s.Error, "cleanup") {
+	if !s.Active || testDNS(m) == nil || !strings.Contains(s.Error, "cleanup") {
 		t.Fatalf("stranded redirect: %+v", s)
 	}
 	p.removeErr = nil
 	m.SetEnabled(false)
-	if m.dns != nil || m.Status().Active {
+	if testDNS(m) != nil || m.Status().Active {
 		t.Fatal("cleanup retry failed")
 	}
 }
