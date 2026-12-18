@@ -342,15 +342,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "fishportMissingLogin": MessageLookupByLibrary.simpleMessage(
       "ログインファイルがありません",
     ),
+    "fishportProbeFailed": MessageLookupByLibrary.simpleMessage("測定リクエスト失敗"),
+    "fishportProbeTimeout": MessageLookupByLibrary.simpleMessage("測定タイムアウト"),
+    "fishportQueueFull": MessageLookupByLibrary.simpleMessage("測定キューが満杯です"),
+    "fishportQueued": MessageLookupByLibrary.simpleMessage("順番待ち"),
     "fishportRateLimited": MessageLookupByLibrary.simpleMessage(
       "ログイン試行回数が多すぎます",
     ),
+    "fishportSwitchFailed": MessageLookupByLibrary.simpleMessage("回線切り替え失敗"),
     "fishportUnavailable": MessageLookupByLibrary.simpleMessage(
       "Fishport を利用できません",
     ),
     "fishportUnreadableLogin": MessageLookupByLibrary.simpleMessage(
       "ログインファイルを読み取れません",
     ),
+    "fishportUpstreamFailed": MessageLookupByLibrary.simpleMessage("上流への接続失敗"),
     "fontFamily": MessageLookupByLibrary.simpleMessage("フォントファミリー"),
     "forceRestartCoreTip": MessageLookupByLibrary.simpleMessage(
       "コアを強制再起動してもよろしいですか？",

@@ -61,13 +61,7 @@ class ProxyCard extends StatelessWidget {
                   )
                 : GestureDetector(
                     onTap: _handleTestCurrentDelay,
-                    child: Text(
-                      delay > 0 ? '$delay ms' : 'Timeout',
-                      style: context.textTheme.labelSmall?.copyWith(
-                        overflow: TextOverflow.ellipsis,
-                        color: utils.getDelayColor(delay),
-                      ),
-                    ),
+                    child: ProxyDelayLabel(delay: delay),
                   ),
           );
         },
@@ -197,7 +191,7 @@ class ProxyCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                          delayText,
+                          Flexible(flex: 2, child: delayText),
                         ],
                       ),
                     ),
@@ -213,6 +207,41 @@ class ProxyCard extends StatelessWidget {
             child: _ProxyComputedMark(groupName: groupName, proxy: proxy),
           ),
       ],
+    );
+  }
+}
+
+/// Negative values below -1 are the desktop core's per-URL probe results.
+/// Keep them on the same delay stream as successes and ordinary timeouts.
+class ProxyDelayLabel extends StatelessWidget {
+  const ProxyDelayLabel({super.key, required this.delay});
+
+  final int delay;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.appLocalizations;
+    final label = switch (delay) {
+      -2 => l10n.fishportProbeTimeout,
+      -3 => l10n.fishportSwitchFailed,
+      -4 => l10n.fishportUpstreamFailed,
+      -5 => l10n.fishportProbeFailed,
+      -6 => l10n.fishportQueued,
+      -7 => l10n.fishportQueueFull,
+      _ => delay > 0 ? '$delay ms' : 'Timeout',
+    };
+    return Tooltip(
+      message: delay < -1 ? label : '',
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: context.textTheme.labelSmall?.copyWith(
+          color: delay == -6
+              ? context.colorScheme.primary
+              : utils.getDelayColor(delay),
+        ),
+      ),
     );
   }
 }

@@ -49,6 +49,7 @@ class CoreService extends CoreHandlerInterface {
     await _transport.init();
 
     _transport.onDisconnect = () {
+      _clearCompleter();
       _handleInvokeCrashEvent();
       if (!_shutdownCompleter.isCompleted) {
         _shutdownCompleter.complete(true);
@@ -164,18 +165,18 @@ class CoreService extends CoreHandlerInterface {
     Duration? timeout,
   }) async {
     final id = '${method.name}#${utils.id}';
-    _callbackCompleterMap[id] = Completer<T?>();
-    sendMessage(json.encode(Action(id: id, method: method, data: data)));
-    return (_callbackCompleterMap[id] as Completer<T?>).future.withTimeout(
-      timeout: timeout,
-      onLast: () {
-        final completer = _callbackCompleterMap[id];
-        completer?.safeCompleter(null);
-        _callbackCompleterMap.remove(id);
-      },
-      tag: id,
-      onTimeout: () => null,
-    );
+    final pending = Completer<T?>();
+    _callbackCompleterMap[id] = pending;
+    try {
+      sendMessage(json.encode(Action(id: id, method: method, data: data)));
+      return await pending.future.timeout(
+        timeout ?? const Duration(minutes: 3),
+        onTimeout: () => null,
+      );
+    } finally {
+      // A completed probe must not retain a timer and callback for a full queue.
+      _callbackCompleterMap.remove(id);
+    }
   }
 
   @override

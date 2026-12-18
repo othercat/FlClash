@@ -240,8 +240,10 @@ class CoreController {
     return _interface.stopListener();
   }
 
-  Future<Delay> getDelay(String url, String proxyName) async {
-    final data = await _interface.asyncTestDelay(url, proxyName);
+  Future<Delay> getDelay(String url, String proxyName, {int? profileId}) async {
+    final data = fishport.isNode(profileId, proxyName)
+        ? await _interface.asyncTestDelay(url, proxyName, fishport: true)
+        : await _interface.asyncTestDelay(url, proxyName);
     return Delay.fromJson(json.decode(data));
   }
 

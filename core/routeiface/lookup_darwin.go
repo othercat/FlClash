@@ -50,9 +50,10 @@ func routeInterfaceIndex(destination netip.Addr) (int, error) {
 	}
 	buffer := make([]byte, 8192)
 	deadline := time.Now().Add(200 * time.Millisecond)
-	// Routing sockets also receive notifications. Match each concurrent request
-	// by its unique sequence and bound the total wait, not just each read.
-	for i := 0; i < 8; i++ {
+	// Routing sockets receive other probes' replies too. During a burst our
+	// own sequence can be well past the eighth message. Bound the whole
+	// lookup by time, independent of the number of unrelated notifications.
+	for {
 		remaining := time.Until(deadline)
 		if remaining <= 0 {
 			return 0, errors.New("route lookup timed out")
@@ -83,5 +84,4 @@ func routeInterfaceIndex(destination netip.Addr) (int, error) {
 			return 0, errors.New("route has no interface")
 		}
 	}
-	return 0, errors.New("route lookup received no matching response")
 }

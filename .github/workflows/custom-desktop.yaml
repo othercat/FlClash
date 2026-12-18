@@ -102,10 +102,12 @@ jobs:
             }
           }
           Copy-Item CUSTOM_DESKTOP.md dist/README-CUSTOM.md
+          $versionLine = Select-String -Path pubspec.yaml -Pattern '^version:\s+([^\s#]+)'
+          if (-not $versionLine) { throw 'Missing package version in pubspec.yaml' }
           @{
             commit = $env:GITHUB_SHA
             baseline = '7e7f1f89f363c31bbb7aa5af3f34a8b5c32a7a19'
-            version = '0.8.94+2026111504'
+            version = $versionLine.Matches[0].Groups[1].Value
             platform = $env:CUSTOM_PLATFORM
             arch = $env:CUSTOM_ARCH
             flutter = $env:FLUTTER_VERSION

@@ -63,11 +63,43 @@ func startGateway() (net.Listener, map[string]any, error) {
 type service struct {
 	mu            sync.RWMutex
 	routes        *routes
+	starting      chan struct{}
 	state, assets string
 	reportMu      sync.Mutex
 }
 
+// An initial automatic probe can arrive before login and subscription loading.
+// A state transition wakes it without polling or blocking ordinary connections.
+func (s *service) setStarting(starting bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if starting && s.starting == nil {
+		s.starting = make(chan struct{})
+	} else if !starting && s.starting != nil {
+		close(s.starting)
+		s.starting = nil
+	}
+}
+
+func (s *service) currentRoutes(ctx context.Context, probe bool) *routes {
+	s.mu.RLock()
+	r, pending := s.routes, s.starting
+	s.mu.RUnlock()
+	if r != nil || !probe || pending == nil {
+		return r
+	}
+	select {
+	case <-ctx.Done():
+		return nil
+	case <-pending:
+		s.mu.RLock()
+		defer s.mu.RUnlock()
+		return s.routes
+	}
+}
+
 func (s *service) status(state string, count int) {
+	s.setStarting(state == "starting")
 	s.reportMu.Lock()
 	defer s.reportMu.Unlock()
 	event := map[string]any{"state": state, "nodes": count, "updated": time.Now().UTC().Format(time.RFC3339)}
@@ -101,7 +133,7 @@ func run(ctx context.Context, state string) error {
 	if runtime.GOOS == "darwin" {
 		assets = filepath.Join(filepath.Dir(dir), "Resources", "Fishport")
 	}
-	svc := &service{state: state, assets: assets}
+	svc := &service{state: state, assets: assets, starting: make(chan struct{})}
 	l, info, err := startGateway()
 	if err != nil {
 		return err
@@ -124,12 +156,7 @@ func run(ctx context.Context, state string) error {
 			go func() {
 				defer func() { <-slots }()
 				defer c.Close()
-				svc.mu.RLock()
-				r := svc.routes
-				svc.mu.RUnlock()
-				if r != nil {
-					forward(ctx, c, r, info["password"].(string))
-				}
+				forward(ctx, c, svc, info["password"].(string))
 			}()
 		default:
 			_ = c.Close()

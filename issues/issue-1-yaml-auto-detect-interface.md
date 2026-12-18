@@ -419,3 +419,50 @@ and on origin after these checks. The permanent unfinished-work archive remains.
 No worktree was created. Local evidence/backups and the offline install/restore
 helpers remain outside Git. Runtime acceptance is still pending, and this issue
 remains open.
+
+## Fishport desktop probes, 2026-12-18
+
+Local Apple Silicon build 0.8.94+2026121801 uses the FlClash 81752b77 and
+custom mihomo c0581051 checkouts plus local changes. Automatic and user
+probes share one bounded Phantom queue. Identical in-flight requests share a
+result. The desktop reports route, upstream and timeout failures separately.
+An optional warm HEAD can reuse the first valid measurement when the server
+closes the connection. Ordinary nodes keep their own scheduling and timeouts.
+
+All 448 Flutter tests passed with the packaged core. Native race tests covered
+cancellation, retry, profile replacement and duplicate probes. The isolated
+desktop protocol test exercised 24 simulated routes, one ordinary SOCKS peer
+and three failure modes. Mac ZIP SHA-256
+ef16ada2510df5b4c52e31f7261afe027246ba37b74daf048e56b866f8f2efda.
+Windows x64 core and helper cross-compiled. The official 1.2.52 subscription
+still matched the 24 configured aliases. Live latency, desktop replacement
+and Windows runtime checks remain pending. No upstream merge was performed.
+
+## Listener-aware checks and macOS DNS, 2026-12-18
+
+Local 0.8.94+2026121802 for Apple Silicon preserves the Fishport queue and
+limits ordinary URL probes to four across providers and manual actions.
+Stopping a listener retires its background queue. Managed lazy providers
+start on selection or use. macOS DNS changes are serialized and restored on
+their original service only when the last applied value is unchanged.
+Concurrent Darwin route lookups retain the 200 ms deadline while skipping
+unrelated replies.
+
+The unpacked release passed deep signature verification, 454 Flutter tests
+and an isolated ten-group desktop replay. With a single-node group selected,
+startup sent one local probe. Loading while stopped sent none. Ordinary and Phantom
+peaks were four and one. The read-only service lookup matched iPhone USB 2.
+DNS mutation used mocks. Native race tests passed in three runs and 50
+rounds of parallel Darwin route queries passed. Windows x64 core compiled
+only. No live TUN, proxy or application switch was performed. Manual
+acceptance of MBP14 routing remains open. ZIP SHA-256
+85a62bd45052122282cdeb418883837bf419837a537a87d8432e245a8080cc61.
+
+The installed Apple Silicon build now matches the three executable hashes in
+the 2026121802 manifest. The custom core is pinned to
+[edfc328f](https://github.com/othercat/Clash.Meta/commit/edfc328f3e51982ac4b0b74cf249ae9f2b2eb4e5).
+It includes the opt-in IPv6 direct route fix from the November package.
+Before publication, 454 Flutter tests passed with a fresh isolated core.
+The Go adapter, provider, route, gateway, profile and helper tests passed,
+including race checks for the two queues and the helper. The desktop job
+reads the build version from pubspec.yaml. Live network acceptance is pending.

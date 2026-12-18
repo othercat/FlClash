@@ -7,7 +7,6 @@ import (
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/common/observable"
-	"github.com/metacubex/mihomo/common/utils"
 	"github.com/metacubex/mihomo/component/mmdb"
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/component/updater"
@@ -58,6 +57,7 @@ func handleStartListener() bool {
 		isRunning = true
 		updateListeners()
 		resolver.ResetConnection()
+		resumeProbes()
 	}()
 	hotspotGateway.Resume()
 	softRouterGateway.Resume()
@@ -72,6 +72,7 @@ func handleStopListener() bool {
 	runLock.Lock()
 	defer runLock.Unlock()
 	isRunning = false
+	pauseProbes()
 	listener.StopListener()
 	resolver.ResetConnection()
 	return true
@@ -90,6 +91,11 @@ func handleForceGC() {
 }
 
 func handleShutdown() bool {
+	runLock.Lock()
+	isRunning = false
+	pauseProbes()
+	runLock.Unlock()
+	adapter.CancelFishportProbes()
 	softRouterGateway.Close()
 	hotspotGateway.Close()
 	stopListeners()
@@ -181,6 +187,7 @@ func handleChangeProxy(data string, fn func(string string)) {
 			return
 		}
 
+		resumeProbes()
 		fn("")
 		return
 	}()
@@ -218,57 +225,67 @@ func handleResetTraffic() {
 	statistic.DefaultManager.ResetStatistic()
 }
 
+// Delay values are part of the desktop IPC contract. Keep -1 for ordinary
+// proxies and never send raw errors, credentials or endpoint details to the UI.
+func delayValue(delay uint16, err error) int32 {
+	switch err {
+	case adapter.FishportQueued:
+		return -6
+	case adapter.FishportRunning:
+		return 0
+	case adapter.ErrFishportTimeout:
+		return -2
+	case adapter.ErrFishportSwitch:
+		return -3
+	case adapter.ErrFishportUpstream:
+		return -4
+	case adapter.ErrFishportRequest:
+		return -5
+	case adapter.ErrFishportBusy:
+		return -7
+	case nil:
+		if delay > 0 {
+			return int32(delay)
+		}
+	}
+	return -1
+}
+
 func handleAsyncTestDelay(paramsString string, fn func(string)) {
-	mBatch.Go(paramsString, func() (bool, error) {
-		var params = &TestDelayParams{}
-		err := json.Unmarshal([]byte(paramsString), params)
-		if err != nil {
-			fn("")
-			return false, nil
+	var params TestDelayParams
+	if err := json.Unmarshal([]byte(paramsString), &params); err != nil {
+		fn("")
+		return
+	}
+	proxy := tunnel.AllProxies()[params.ProxyName]
+	phantom := adapter.IsFishport(proxy)
+	testURL := params.TestUrl
+	if testURL == "" {
+		testURL = constant.DefaultTestURL
+	}
+	go func() {
+		result := Delay{Name: params.ProxyName, Url: testURL, Value: -1}
+		if proxy != nil {
+			timeout := time.Duration(params.Timeout) * time.Millisecond
+			if phantom {
+				// Upper bound for a full private queue. Each physical attempt
+				// has a much shorter deadline starting at the front of the FIFO.
+				timeout = adapter.FishportQueueBudget
+				ctx, cancel := context.WithTimeout(context.Background(), timeout)
+				defer cancel()
+				result.Value = delayValue(proxy.URLTest(ctx, testURL, nil))
+			} else {
+				if timeout <= 0 {
+					timeout = 5 * time.Second
+				}
+				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second+timeout)
+				defer cancel()
+				result.Value = delayValue(adapter.Probe(ctx, proxy, testURL, nil, timeout, false))
+			}
 		}
-
-		expectedStatus, err := utils.NewUnsignedRanges[uint16]("")
-		if err != nil {
-			fn("")
-			return false, nil
-		}
-
-		ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*time.Duration(params.Timeout))
-		defer cancel()
-
-		proxies := tunnel.AllProxies()
-		proxy := proxies[params.ProxyName]
-
-		delayData := &Delay{
-			Name: params.ProxyName,
-		}
-
-		if proxy == nil {
-			delayData.Value = -1
-			data, _ := json.Marshal(delayData)
-			fn(string(data))
-			return false, nil
-		}
-
-		testUrl := constant.DefaultTestURL
-
-		if params.TestUrl != "" {
-			testUrl = params.TestUrl
-		}
-		delayData.Url = testUrl
-		delay, err := proxy.URLTest(ctx, testUrl, expectedStatus)
-		if err != nil || delay == 0 {
-			delayData.Value = -1
-			data, _ := json.Marshal(delayData)
-			fn(string(data))
-			return false, nil
-		}
-
-		delayData.Value = int32(delay)
-		data, _ := json.Marshal(delayData)
+		data, _ := json.Marshal(result)
 		fn(string(data))
-		return false, nil
-	})
+	}()
 }
 
 func handleGetConnections() string {
@@ -538,16 +555,12 @@ func handleSetupConfig(bytes []byte) string {
 }
 
 func init() {
-	adapter.UrlTestHook = func(url string, name string, delay uint16) {
+	adapter.UrlTestHook = func(url string, name string, delay uint16, err error) {
 		delayData := &Delay{
 			Url:  url,
 			Name: name,
 		}
-		if delay == 0 {
-			delayData.Value = -1
-		} else {
-			delayData.Value = int32(delay)
-		}
+		delayData.Value = delayValue(delay, err)
 		sendMessage(Message{
 			Type: DelayMessage,
 			Data: delayData,
