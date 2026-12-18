@@ -81,4 +81,23 @@ devtools_options.yaml
 # Local delivery artifacts
 /delivery-root/
 fishport-pass.txt
+pass-fishport.txt
 /issues
+
+# Local Windows packaging inputs and assembled bundles stay off GitHub.
+windows-x64-local/
+pack-windows
+fishport-*-vc14-windows-x64.zip
+FlClash-Fishport-*.zip
+FPPhantomCore
+FPPhantomCore.exe
+libnfxcore.dylib
+nfxcore.dll
+airport-id
+api-transport-bundle.b64
+rd.bin
+rs.bin
+concrt140.dll
+msvcp140*.dll
+vccorlib140.dll
+vcruntime140*.dll

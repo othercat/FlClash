@@ -466,3 +466,21 @@ Before publication, 454 Flutter tests passed with a fresh isolated core.
 The Go adapter, provider, route, gateway, profile and helper tests passed,
 including race checks for the two queues and the helper. The desktop job
 reads the build version from pubspec.yaml. Live network acceptance is pending.
+
+## Local Windows x64 portable packaging, 2026-12-19
+
+The macOS launcher and Dart tools select a successful Custom desktop Windows
+artifact, verify both archives and match the helper to the source commit.
+Fishport and VC++ runtime files stay on the packaging Mac. Only local
+assembly produces the full bundle. The hosted workflow remains unchanged.
+See [the packaging instructions](../CUSTOM_DESKTOP.md).
+
+The local packager processed [run 50329177037](https://github.com/othercat/FlClash/actions/runs/50329177037).
+All 74 application and runtime files matched the previous verified bundle.
+The ZIP also contains build metadata, the custom README and SHA256SUMS.
+The local-only ZIP SHA-256 is
+`b382b0e0df0be258b468c9e721c4b81b0396c81e1f977e8e353d79c9df9d3489`.
+Reusing a verified download, rejecting simultaneous runs, rebuilding the
+helper from the selected source tree and launching through a symlink were
+tested on Apple Silicon. All 469 Flutter tests passed with an isolated core.
+Windows installation, sign-in, TUN and connectivity remain pending.
