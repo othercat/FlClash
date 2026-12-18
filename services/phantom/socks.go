@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/subtle"
-	"encoding/binary"
 	"errors"
 	"io"
 	"net"
@@ -41,6 +40,20 @@ func address(c net.Conn, t byte) (string, []byte, error) {
 		return strings.ToLower(strings.TrimSuffix(string(b), ".")), append([]byte{3, byte(len(b))}, b...), nil
 	}
 	return "", nil, errors.New("unsupported address family")
+}
+
+// These SOCKS5 reply codes are only exposed to an authenticated local probe.
+// Normal data connections retain their early success reply.
+const (
+	probeSwitchFailed   = 1
+	probeUpstreamFailed = 5
+	probeWaitExpired    = 6
+	probeNoSession      = 3
+)
+
+func probeFailure(c net.Conn, code byte) {
+	_ = c.SetWriteDeadline(time.Now().Add(time.Second))
+	_, _ = c.Write([]byte{5, code, 0, 1, 0, 0, 0, 0, 0, 0})
 }
 
 var success = []byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0}
@@ -82,7 +95,7 @@ func connectUpstream(ctx context.Context, port int, dst []byte) (net.Conn, error
 	ok = true
 	return c, nil
 }
-func forward(ctx context.Context, c net.Conn, r *routes, secret string) {
+func forward(ctx context.Context, c net.Conn, svc *service, secret string) {
 	c.SetDeadline(time.Now().Add(8 * time.Second))
 	g, e := readN(c, 2)
 	if e != nil || g[0] != 5 {
@@ -117,12 +130,16 @@ func forward(ctx context.Context, c net.Conn, r *routes, secret string) {
 	if e != nil {
 		return
 	}
-	id, ok := r.nodes[string(name)]
-	if !ok || subtle.ConstantTimeCompare(pass, []byte(secret)) != 1 {
+	// The test tag is sent only on the pinned, TLS-protected loopback link.
+	// A user's real request to the test site is still regular traffic.
+	test := subtle.ConstantTimeCompare(pass, []byte(secret+":probe")) == 1
+	if !test && subtle.ConstantTimeCompare(pass, []byte(secret)) != 1 {
 		c.Write([]byte{1, 1})
 		return
 	}
-	c.Write([]byte{1, 0})
+	if _, e = c.Write([]byte{1, 0}); e != nil {
+		return
+	}
 	h, e := readN(c, 4)
 	if e != nil || h[0] != 5 || h[1] != 1 || h[2] != 0 {
 		return
@@ -139,22 +156,44 @@ func forward(ctx context.Context, c net.Conn, r *routes, secret string) {
 		return
 	}
 	dst := append(addr, port...)
-	p := binary.BigEndian.Uint16(port)
-	test := host == "www.gstatic.com" && (p == 80 || p == 443)
 	c.SetDeadline(time.Time{})
+	timeout := 105 * time.Second
+	if test {
+		// Include initial login and real traffic in the admission budget.
+		// Other probes are still in the core's FIFO.
+		timeout = 55 * time.Second
+	}
+	wait, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	r := svc.currentRoutes(wait, test)
+	if r == nil {
+		if wait.Err() != nil {
+			probeFailure(c, probeWaitExpired)
+		} else {
+			probeFailure(c, probeNoSession)
+		}
+		return
+	}
+	id, ok := r.nodes[string(name)]
+	if !ok {
+		probeFailure(c, probeSwitchFailed)
+		return
+	}
 	if !test {
 		if _, e = c.Write(success); e != nil {
 			return
 		}
 	}
-	timeout := 105 * time.Second
-	if test {
-		timeout = 630 * time.Second
-	}
-	wait, cancel := context.WithTimeout(ctx, timeout)
 	e = r.admit(wait, id, test)
 	cancel()
 	if e != nil {
+		if test {
+			if errors.Is(e, context.DeadlineExceeded) {
+				probeFailure(c, probeWaitExpired)
+			} else {
+				probeFailure(c, probeSwitchFailed)
+			}
+		}
 		return
 	}
 	held := true
@@ -165,6 +204,9 @@ func forward(ctx context.Context, c net.Conn, r *routes, secret string) {
 	}()
 	out, e := connectUpstream(r.ctx, r.port, dst)
 	if e != nil {
+		if test {
+			probeFailure(c, probeUpstreamFailed)
+		}
 		return
 	}
 	defer out.Close()

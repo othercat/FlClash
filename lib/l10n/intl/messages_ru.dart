@@ -441,14 +441,30 @@ class MessageLookup extends MessageLookupByLibrary {
     "fishportMissingLogin": MessageLookupByLibrary.simpleMessage(
       "Нет файла учётных данных",
     ),
+    "fishportProbeFailed": MessageLookupByLibrary.simpleMessage(
+      "Ошибка проверки",
+    ),
+    "fishportProbeTimeout": MessageLookupByLibrary.simpleMessage(
+      "Тайм-аут проверки",
+    ),
+    "fishportQueueFull": MessageLookupByLibrary.simpleMessage(
+      "Очередь проверок заполнена",
+    ),
+    "fishportQueued": MessageLookupByLibrary.simpleMessage("В очереди"),
     "fishportRateLimited": MessageLookupByLibrary.simpleMessage(
       "Слишком много попыток входа",
+    ),
+    "fishportSwitchFailed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось сменить маршрут",
     ),
     "fishportUnavailable": MessageLookupByLibrary.simpleMessage(
       "Fishport недоступен",
     ),
     "fishportUnreadableLogin": MessageLookupByLibrary.simpleMessage(
       "Не удалось прочитать файл",
+    ),
+    "fishportUpstreamFailed": MessageLookupByLibrary.simpleMessage(
+      "Нет связи с вышестоящим сервером",
     ),
     "fontFamily": MessageLookupByLibrary.simpleMessage("Семейство шрифтов"),
     "forceRestartCoreTip": MessageLookupByLibrary.simpleMessage(

@@ -426,14 +426,28 @@ class MessageLookup extends MessageLookupByLibrary {
     "fishportMissingLogin": MessageLookupByLibrary.simpleMessage(
       "Login file missing",
     ),
+    "fishportProbeFailed": MessageLookupByLibrary.simpleMessage("Probe failed"),
+    "fishportProbeTimeout": MessageLookupByLibrary.simpleMessage(
+      "Probe timed out",
+    ),
+    "fishportQueueFull": MessageLookupByLibrary.simpleMessage(
+      "Probe queue full",
+    ),
+    "fishportQueued": MessageLookupByLibrary.simpleMessage("Queued"),
     "fishportRateLimited": MessageLookupByLibrary.simpleMessage(
       "Too many login attempts",
+    ),
+    "fishportSwitchFailed": MessageLookupByLibrary.simpleMessage(
+      "Route switch failed",
     ),
     "fishportUnavailable": MessageLookupByLibrary.simpleMessage(
       "Fishport unavailable",
     ),
     "fishportUnreadableLogin": MessageLookupByLibrary.simpleMessage(
       "Cannot read login file",
+    ),
+    "fishportUpstreamFailed": MessageLookupByLibrary.simpleMessage(
+      "Upstream connection failed",
     ),
     "fontFamily": MessageLookupByLibrary.simpleMessage("FontFamily"),
     "forceRestartCoreTip": MessageLookupByLibrary.simpleMessage(

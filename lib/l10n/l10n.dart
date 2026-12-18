@@ -104,6 +104,61 @@ class AppLocalizations {
     );
   }
 
+  /// `Probe timed out`
+  String get fishportProbeTimeout {
+    return Intl.message(
+      'Probe timed out',
+      name: 'fishportProbeTimeout',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Route switch failed`
+  String get fishportSwitchFailed {
+    return Intl.message(
+      'Route switch failed',
+      name: 'fishportSwitchFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Upstream connection failed`
+  String get fishportUpstreamFailed {
+    return Intl.message(
+      'Upstream connection failed',
+      name: 'fishportUpstreamFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Probe failed`
+  String get fishportProbeFailed {
+    return Intl.message(
+      'Probe failed',
+      name: 'fishportProbeFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Queued`
+  String get fishportQueued {
+    return Intl.message('Queued', name: 'fishportQueued', desc: '', args: []);
+  }
+
+  /// `Probe queue full`
+  String get fishportQueueFull {
+    return Intl.message(
+      'Probe queue full',
+      name: 'fishportQueueFull',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Fishport unavailable`
   String get fishportUnavailable {
     return Intl.message(

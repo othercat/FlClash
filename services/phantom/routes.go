@@ -44,18 +44,22 @@ func (r *routes) first() *request {
 	}
 	return r.queue[0]
 }
-func (r *routes) selectNode(id string) error {
+
+var errRouteRejected = errors.New("vendor rejected route")
+var errRouteSwitch = errors.New("vendor route switch failed")
+
+func (r *routes) selectNode(ctx context.Context, id string) error {
 	var answer struct{ OK *bool }
 	data := map[string]string{"id": id, "mode": "global"}
-	err := r.panel.call(r.ctx, "connect", data, &answer)
+	err := r.panel.call(ctx, "connect", data, &answer)
 	var api *apiError
 	if errors.As(err, &api) && api.code == 401 {
-		if err = r.panel.login(r.ctx, "unlock", map[string]string{"admin_password": r.gate}); err == nil {
-			err = r.panel.call(r.ctx, "connect", data, &answer)
+		if err = r.panel.login(ctx, "unlock", map[string]string{"admin_password": r.gate}); err == nil {
+			err = r.panel.call(ctx, "connect", data, &answer)
 		}
 	}
 	if err == nil && answer.OK != nil && !*answer.OK {
-		return errors.New("vendor rejected route")
+		return errRouteRejected
 	}
 	return err
 }
@@ -78,7 +82,11 @@ func (r *routes) admit(ctx context.Context, node string, test bool) error {
 			if r.opening == 0 {
 				r.switching = true
 				r.mu.Unlock()
-				err := r.selectNode(node)
+				switchCtx, cancel := context.WithCancel(ctx)
+				stop := context.AfterFunc(r.ctx, cancel)
+				err := r.selectNode(switchCtx, node)
+				stop()
+				cancel()
 				r.mu.Lock()
 				r.switching = false
 				r.notify()
@@ -87,11 +95,11 @@ func (r *routes) admit(ctx context.Context, node string, test bool) error {
 					// A lost response may mean the library switched routes. Stop all admissions
 					// until the official engine has been restarted and authenticated again.
 					var api *apiError
-					if !errors.As(err, &api) {
+					if !errors.As(err, &api) && !errors.Is(err, errRouteRejected) {
 						r.cancel()
 						close(r.invalid)
 					}
-					return err
+					return errRouteSwitch
 				}
 				r.active = node
 				continue
@@ -105,6 +113,9 @@ func (r *routes) admit(ctx context.Context, node string, test bool) error {
 		case <-r.ctx.Done():
 		}
 		r.mu.Lock()
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
 	return context.Canceled
 }

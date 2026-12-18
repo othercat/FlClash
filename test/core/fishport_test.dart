@@ -66,10 +66,14 @@ void main() {
       expect(nodes.skip(1).map((p) => p['username']), ['香港1', '日本1']);
       for (final node in nodes.skip(1)) {
         expect(node['port'], 32345);
+        expect(node['x-flclash-phantom'], isTrue);
         expect(node['password'], 'b' * 40);
         expect(node.containsKey('x-fishport-protocol'), isFalse);
       }
       expect(other, profile);
+      expect(service.isNode(7, 'custom JP'), isTrue);
+      expect(service.isNode(7, 'existing'), isFalse);
+      expect(service.isNode(9, 'custom JP'), isFalse);
       helper.state('account-file-missing');
       expect(service.problemFor(7, 'custom HK'), FishportProblem.missing);
       expect(service.problemFor(8, 'custom JP'), FishportProblem.missing);
@@ -83,6 +87,50 @@ void main() {
       expect(service.problemFor(8, 'custom JP'), isNull);
     },
   );
+
+  testWidgets('probe reasons follow each URL result and clear on success', (
+    tester,
+  ) async {
+    final value = ValueNotifier<int>(-6);
+    addTearDown(value.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppLocalizations.delegate.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: Material(
+          child: Column(
+            children: [
+              ValueListenableBuilder<int>(
+                valueListenable: value,
+                builder: (context, delay, _) => ProxyDelayLabel(delay: delay),
+              ),
+              const ProxyDelayLabel(delay: 88),
+            ],
+          ),
+        ),
+      ),
+    );
+    for (final entry in {
+      -6: '排队中',
+      -3: '线路切换失败',
+      -4: '上游连接失败',
+      -2: '测速超时',
+      -5: '测速请求失败',
+      -7: '测速队列已满',
+      -1: 'Timeout',
+      35: '35 ms',
+    }.entries) {
+      value.value = entry.key;
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value), findsOneWidget);
+      expect(find.text('88 ms'), findsOneWidget);
+    }
+    expect(find.text('测速超时'), findsNothing);
+  });
 
   testWidgets(
     'node labels and file instructions update without reloading the profile',

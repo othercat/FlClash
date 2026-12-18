@@ -30,7 +30,11 @@ mixin CoreInterface {
 
   Future<Result> getConfig(String path);
 
-  Future<String> asyncTestDelay(String url, String proxyName);
+  Future<String> asyncTestDelay(
+    String url,
+    String proxyName, {
+    bool fishport = false,
+  });
 
   Future<String> updateConfig(UpdateParams updateParams);
 
@@ -369,7 +373,11 @@ abstract class CoreHandlerInterface with CoreInterface {
   }
 
   @override
-  Future<String> asyncTestDelay(String url, String proxyName) async {
+  Future<String> asyncTestDelay(
+    String url,
+    String proxyName, {
+    bool fishport = false,
+  }) async {
     final delayParams = {
       'proxy-name': proxyName,
       'timeout': httpTimeoutDuration.inMilliseconds,
@@ -378,9 +386,15 @@ abstract class CoreHandlerInterface with CoreInterface {
     return await _invoke<String>(
           method: ActionMethod.asyncTestDelay,
           data: json.encode(delayParams),
-          timeout: const Duration(seconds: 6),
+          // Allow for queue admission separately from the network timeout.
+          // A normal measurement still has a five-second network budget.
+          timeout: fishport
+              ? const Duration(minutes: 87)
+              : const Duration(seconds: 40),
         ) ??
-        json.encode(Delay(name: proxyName, value: -1, url: url));
+        json.encode(
+          Delay(name: proxyName, value: fishport ? -5 : -1, url: url),
+        );
   }
 
   @override

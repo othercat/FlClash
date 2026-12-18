@@ -28,8 +28,11 @@ class DesktopFishport extends ChangeNotifier {
   Future<Map<String, dynamic>>? _endpoint;
   int _generation = 0;
 
+  bool isNode(int? profileId, String name) =>
+      _nodes[profileId]?.contains(name) == true;
+
   FishportProblem? problemFor(int? profileId, String name) =>
-      _nodes[profileId]?.contains(name) == true ? _problem : null;
+      isNode(profileId, name) ? _problem : null;
 
   void _setProblem(FishportProblem? problem) {
     if (_problem == problem) return;
@@ -151,6 +154,7 @@ class DesktopFishport extends ChangeNotifier {
         'server': '127.0.0.1',
         'port': port,
         'tls': true,
+        'x-flclash-phantom': true,
         'fingerprint': pin,
         'password': secret,
       };

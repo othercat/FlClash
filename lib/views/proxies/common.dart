@@ -1,5 +1,6 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/core/delay_batch.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -48,40 +49,50 @@ void updateCurrentUnfoldSet(Set<String> value) {
       .updateCurrentUnfoldSet(value);
 }
 
-Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
+Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) =>
+    _testTargets([proxy], testUrl);
+
+Future<void> _testTargets(List<Proxy> proxies, String? testUrl) async {
   final ref = globalState.container;
   final groups = getGroups();
-  final selectedMap = ref.read(
-    currentProfileProvider.select((state) => state?.selectedMap ?? {}),
-  );
-  final state = computeRealSelectedProxyState(
-    proxy.name,
-    groups: groups,
-    selectedMap: selectedMap,
-  );
-  final currentTestUrl = state.testUrl.takeFirstValid([
-    ref.read(realTestUrlProvider(testUrl)),
-  ]);
-  if (state.proxyName.isEmpty) {
-    return;
+  final profile = ref.read(currentProfileProvider);
+  final selectedMap = profile?.selectedMap ?? <String, String>{};
+  final defaultUrl = ref.read(realTestUrlProvider(testUrl));
+  final targets = <DelayTarget>[];
+  for (final proxy in proxies) {
+    final state = computeRealSelectedProxyState(
+      proxy.name,
+      groups: groups,
+      selectedMap: selectedMap,
+    );
+    if (state.proxyName.isEmpty) continue;
+    targets.add((
+      name: state.proxyName,
+      url: state.testUrl.takeFirstValid([defaultUrl]),
+    ));
   }
-  ref
-      .read(proxiesActionProvider.notifier)
-      .setDelay(Delay(url: currentTestUrl, name: state.proxyName, value: 0));
-  ref
-      .read(proxiesActionProvider.notifier)
-      .setDelay(await coreController.getDelay(currentTestUrl, state.proxyName));
+  await runDelayBatch(
+    targets,
+    isFishport: (name) => coreController.fishport.isNode(profile?.id, name),
+    test: (target) async {
+      if (ref.read(currentProfileProvider)?.id != profile?.id) return;
+      ref
+          .read(proxiesActionProvider.notifier)
+          .setDelay(Delay(url: target.url, name: target.name, value: 0));
+      final result = await coreController.getDelay(
+        target.url,
+        target.name,
+        profileId: profile?.id,
+      );
+      if (ref.read(currentProfileProvider)?.id == profile?.id) {
+        ref.read(proxiesActionProvider.notifier).setDelay(result);
+      }
+    },
+  );
 }
 
 Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
-  final delayProxies = proxies.map<Future>((proxy) async {
-    await proxyDelayTest(proxy, testUrl);
-  }).toList();
-
-  final batchesDelayProxies = delayProxies.batch(100);
-  for (final batchDelayProxies in batchesDelayProxies) {
-    await Future.wait(batchDelayProxies);
-  }
+  await _testTargets(proxies, testUrl);
   globalState.container.read(sortNumProvider.notifier).add();
 }
 
