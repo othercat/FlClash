@@ -1,7 +1,7 @@
 # FlClash 0.8.94 · othercat 桌面定制版
 
 基于官方 `v0.8.94`（`7e7f1f89f363c31bbb7aa5af3f34a8b5c32a7a19`），
-最新 Mac 构建号为 `2026121802`。下文也保留了 Windows 便携版 `2026111504` 的打包说明。
+最新 Mac 构建号为 `2026121802`。下文包含 Windows x64 便携版的本地打包说明。
 目标为 Apple Silicon macOS，以及 Windows 10/11 x64。
 本次 Apple Silicon 包使用 Xcode 27.3 构建，最低系统为 macOS 12。Windows ARM64 不在本次构建范围内。
 
@@ -120,12 +120,41 @@ Mac 包使用本地 ad-hoc 签名。Windows 包携带 x64 微软运行库。两�
 Windows x64 助手可用 `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-H=windowsgui" -o FPPhantomCore.exe .` 构建。
 打包输入目录包含对应助手、Fishport 1.2.52 的官方平台库（`libnfxcore.dylib` 或
 `nfxcore.dll`）、官方的 `rd.bin`、`rs.bin`、`api-transport-bundle.b64` 与
-`airport-id`。Windows 输入还包含 Microsoft VC++ x64 Redistributable 中的
-`msvcp140.dll`、`vcruntime140.dll` 和 `vcruntime140_1.dll`。
+`airport-id`。Windows 输入还包含 [windowsCrt](tool/windows_portable.dart) 列出的 10 个
+Microsoft VC++ x64 运行库。打包器还会在 `Fishport/` 下放置一份 `vcruntime140.dll`。
 
 在构建 Mac 上执行 `dart tool/package_fishport.dart --help` 查看参数。
 指定 `--platform`、`--app`、`--runtime` 和新的 `--out` ZIP 路径。
-打包器在临时目录里装配应用副本，交付 ZIP 仅含客户端及其运行组件。
+打包器检查应用和运行组件后生成 ZIP。
+
+### 在 Mac 上一键生成 Windows x64 便携包
+
+配置好打包机后，双击 `package_latest_windows.command`，从“下载”目录取走
+`FlClash-Fishport-Windows-x64-构建号-提交短码.zip`。工具会核对已生成的同一构建，
+摘要一致时直接复用。不同内容的同名文件会保留。
+
+工具使用已登录的 GitHub CLI 读取 `othercat/FlClash` 的 `Custom desktop` 工作流，
+按最近完成的推送或手动构建选择成功且未过期的 Windows x64 产物，包含修复分支。
+GitHub 仅提供基础包。Fishport、VC++、助手和完整便携包均保留在本机。
+解压后可用 `BUILD-INFO.json` 追溯提交和组件，用 `SHA256SUMS` 核对文件。
+
+首次配置时，在仓库外准备同一数据卷上的本机工具目录，将其绝对路径设为
+`PACK_DIR`。使用已核验的本地 `fishport-1.2.52-vc14-windows-x64.zip`，
+内含平铺的 5 份厂商文件和 10 份 VC++ DLL。文件名和整包摘要固定在
+[package_latest_windows.dart](tool/package_latest_windows.dart)。仓库不分发这些依赖。
+
+```sh
+# 在 FlClash 仓库根目录执行，PACK_DIR 中已放入上述本机资源包。
+flutter pub get
+dart compile exe -p .dart_tool/package_config.json tool/package_latest_windows.dart -o "${PACK_DIR:?}/pack-windows"
+install -m 700 tool/package_latest_windows.command "$PACK_DIR/package_latest_windows.command"
+ln -s "$(command -v go)" "$PACK_DIR/go"
+```
+
+可在“下载”目录创建该入口的符号链接。经校验的 `FPPhantomCore.exe` 可以和入口放在一起。
+只有源码目录和程序摘要均匹配才复用它。否则工具读取构建提交中的 `services/phantom`，
+校验源文件后用本机 Go 离线交叉编译。工作流产物结构或助手依赖不兼容时会报错。
+打包不读取用户登录文件，也不会启动或更改正在使用的代理。
 
 ## 主开关、测速和 Mac 网络服务
 
