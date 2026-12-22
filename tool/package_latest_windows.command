@@ -1,7 +1,7 @@
 #!/bin/zsh -f
 # Install beside pack-windows. A symlink in Downloads resolves to this directory.
 umask 077
-export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+export PATH="$HOME/my-opt-bin/bin:$PATH:/usr/local/bin"
 tool="${0:A:h}"
 echo 'FlClash · Windows x64 完整便携包'
 if [[ ! -x "$tool/pack-windows" ]]; then

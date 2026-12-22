@@ -11,7 +11,6 @@ NEW_PATH=`echo $PATH | tr ":" "\n" | grep -v "Contents/Developer/" | tr "\n" ":"
 
 export PATH=${NEW_PATH%?} # remove trailing :
 
-env
 
 # Platform name (macosx, iphoneos, iphonesimulator)
 export CARGOKIT_DARWIN_PLATFORM_NAME=$PLATFORM_NAME
@@ -49,7 +48,12 @@ do
   fi
 done
 
-sh "$BASEDIR/run_build_tool.sh" build-pod "$@"
+if [[ "$PLATFORM_NAME" == macosx ]]; then
+  root=$(cd "$BASEDIR/../../.." && pwd -P)
+  . "$root/tool/macos_build_env.sh"
+  flclash_macos_env "$root" rust
+fi
+bash "$BASEDIR/run_build_tool.sh" build-pod "$@"
 
 # Make a symlink from built framework to phony file, which will be used as input to
 # build script. This should force rebuild (podspec currently doesn't support alwaysOutOfDate

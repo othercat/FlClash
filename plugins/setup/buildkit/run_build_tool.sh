@@ -12,6 +12,11 @@ if [ ! -f "$PROJECT_DIR/pubspec.yaml" ] || [ ! -d "$PROJECT_DIR/core" ]; then
   exit 1
 fi
 
+if [[ "$OSTYPE" == darwin* && "${1:-}" == macos ]]; then
+  . "$PROJECT_DIR/tool/macos_build_env.sh"
+  flclash_macos_env "$PROJECT_DIR" go
+fi
+
 BUILD_TOOL_PKG_DIR="$BASEDIR/build_tool"
 BUILD_TOOL_TEMP_DIR="$PROJECT_DIR/build/setup_build_tool"
 
@@ -57,6 +62,8 @@ else
   PACKAGE_HASH=$(ls -lR --full-time "$BUILD_TOOL_PKG_DIR" | shasum)
 fi
 
+pub_flags=()
+if [[ ${FLCLASH_OFFLINE:-} == 1 ]]; then pub_flags+=(--offline); fi
 PACKAGE_HASH_FILE=".package_hash"
 
 if [ -f "$PACKAGE_HASH_FILE" ]; then
@@ -67,7 +74,7 @@ if [ -f "$PACKAGE_HASH_FILE" ]; then
 fi
 
 if [ ! -f "$PACKAGE_HASH_FILE" ]; then
-    "$DART" pub get --no-precompile
+    "$DART" pub get --no-precompile "${pub_flags[@]}"
     "$DART" compile kernel bin/build_tool_runner.dart
     echo "$PACKAGE_HASH" > "$PACKAGE_HASH_FILE"
 fi
@@ -83,7 +90,7 @@ set +e
 exit_code=$?
 
 if [ $exit_code == 253 ]; then
-  "$DART" pub get --no-precompile
+  "$DART" pub get --no-precompile "${pub_flags[@]}"
   "$DART" compile kernel bin/build_tool_runner.dart
   "$DART" bin/build_tool_runner.dill "$@" --root-dir "$PROJECT_DIR"
   exit_code=$?
