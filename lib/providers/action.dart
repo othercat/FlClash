@@ -574,8 +574,14 @@ class SystemAction extends _$SystemAction {
     return ref.read(packagesProvider);
   }
 
+  bool exiting = false;
+
   Future<void> handleExit([bool needSave = false]) async {
-    Future.delayed(const Duration(seconds: 3), () {
+    if (system.isMacOS) {
+      if (exiting) return;
+      exiting = true;
+    }
+    Future.delayed(Duration(seconds: system.isMacOS ? 45 : 3), () {
       system.exit();
     });
     try {

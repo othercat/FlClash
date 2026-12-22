@@ -61,6 +61,8 @@ else
   PACKAGE_HASH=$(ls -lR --full-time "$BUILD_TOOL_PKG_DIR" | shasum)
 fi
 
+pub_flags=()
+if [[ ${FLCLASH_OFFLINE:-} == 1 ]]; then pub_flags+=(--offline); fi
 PACKAGE_HASH_FILE=".package_hash"
 
 if [ -f "$PACKAGE_HASH_FILE" ]; then
@@ -72,7 +74,7 @@ fi
 
 # Run pub get if needed.
 if [ ! -f "$PACKAGE_HASH_FILE" ]; then
-    "$DART" pub get --no-precompile
+    "$DART" pub get --no-precompile "${pub_flags[@]}"
     "$DART" compile kernel bin/build_tool_runner.dart
     echo "$PACKAGE_HASH" > "$PACKAGE_HASH_FILE"
 fi
@@ -90,7 +92,7 @@ exit_code=$?
 
 # 253 means invalid snapshot version.
 if [ $exit_code == 253 ]; then
-  "$DART" pub get --no-precompile
+  "$DART" pub get --no-precompile "${pub_flags[@]}"
   "$DART" compile kernel bin/build_tool_runner.dart
   "$DART" bin/build_tool_runner.dill "$@"
   exit_code=$?

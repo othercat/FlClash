@@ -8,7 +8,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func defaultRouteInterface() (string, error) {
+// DefaultRouteInterface returns only an unambiguous, unscoped IPv4 default.
+// TUN split routes and the shared LANs are not physical default routes.
+func DefaultRouteInterface() (string, error) {
 	rib, err := route.FetchRIB(unix.AF_INET, route.RIBTypeRoute, 0)
 	if err != nil {
 		return "", err

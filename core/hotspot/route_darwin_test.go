@@ -37,7 +37,7 @@ func TestNativeDefaultRouteSelection(t *testing.T) {
 }
 
 func TestNativeDefaultRouteMatchesReadOnlySystemQuery(t *testing.T) {
-	name, err := defaultRouteInterface()
+	name, err := DefaultRouteInterface()
 	if err != nil {
 		t.Skipf("native RIB unavailable; production keeps command fallback: %v", err)
 	}

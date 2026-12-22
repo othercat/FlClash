@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 
+import 'macos_transaction.dart';
 import 'proxy_platform_interface.dart';
 
 enum ProxyTypes { http, https, socks }
@@ -101,23 +102,19 @@ class Proxy extends ProxyPlatform {
     return _runCommands(commands);
   }
 
+  late final _transaction =
+      MacProxyTransaction((cmd, args) => _processRunner(cmd, args));
+
   Future<bool> _startProxyWithMacos(int port, List<String> bypassDomain) async {
-    final devices = await _getNetworkDeviceListWithMacos();
-    final commands = devices.expand(
-      (dev) => _buildMacosStartCommands(
-        dev,
-        port,
-        bypassDomain,
-      ),
-    );
-    return _runCommands(commands);
+    try {
+      return await _transaction.start(
+          _getNetworkDeviceListWithMacos(), url, port, bypassDomain);
+    } catch (_) {
+      return false;
+    }
   }
 
-  Future<bool> _stopProxyWithMacos() async {
-    final devices = await _getNetworkDeviceListWithMacos();
-    final commands = devices.expand(_buildMacosStopCommands);
-    return _runCommands(commands);
-  }
+  Future<bool> _stopProxyWithMacos() => _transaction.stop();
 
   Future<List<String>> _getNetworkDeviceListWithMacos() async {
     final res = await _processRunner(
@@ -497,62 +494,6 @@ class Proxy extends ProxyPlatform {
     }
     final escaped = values.map((value) => "'${value.replaceAll("'", "\\'")}'");
     return '[${escaped.join(', ')}]';
-  }
-
-  static List<ProxyCommand> _buildMacosStartCommands(
-    String dev,
-    int port,
-    List<String> bypassDomain,
-  ) {
-    return [
-      ProxyCommand(
-        '/usr/sbin/networksetup',
-        ['-setwebproxy', dev, url, '$port'],
-      ),
-      ProxyCommand(
-        '/usr/sbin/networksetup',
-        ['-setwebproxystate', dev, 'on'],
-      ),
-      ProxyCommand(
-        '/usr/sbin/networksetup',
-        ['-setsecurewebproxy', dev, url, '$port'],
-      ),
-      ProxyCommand(
-        '/usr/sbin/networksetup',
-        ['-setsecurewebproxystate', dev, 'on'],
-      ),
-      ProxyCommand(
-        '/usr/sbin/networksetup',
-        ['-setsocksfirewallproxy', dev, url, '$port'],
-      ),
-      ProxyCommand(
-        '/usr/sbin/networksetup',
-        ['-setsocksfirewallproxystate', dev, 'on'],
-      ),
-      _buildMacosProxyBypassCommand(dev, bypassDomain),
-    ];
-  }
-
-  static List<ProxyCommand> _buildMacosStopCommands(String dev) {
-    return [
-      ProxyCommand(
-        '/usr/sbin/networksetup',
-        ['-setautoproxystate', dev, 'off'],
-      ),
-      ProxyCommand(
-        '/usr/sbin/networksetup',
-        ['-setwebproxystate', dev, 'off'],
-      ),
-      ProxyCommand(
-        '/usr/sbin/networksetup',
-        ['-setsecurewebproxystate', dev, 'off'],
-      ),
-      ProxyCommand(
-        '/usr/sbin/networksetup',
-        ['-setsocksfirewallproxystate', dev, 'off'],
-      ),
-      _buildMacosProxyBypassCommand(dev, const []),
-    ];
   }
 
   static ProxyCommand _buildMacosProxyBypassCommand(

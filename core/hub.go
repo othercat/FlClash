@@ -55,6 +55,7 @@ func handleStartListener() bool {
 		runLock.Lock()
 		defer runLock.Unlock()
 		isRunning = true
+		startUplinkMonitor()
 		updateListeners()
 		resolver.ResetConnection()
 		resumeProbes()
@@ -73,6 +74,7 @@ func handleStopListener() bool {
 	defer runLock.Unlock()
 	isRunning = false
 	pauseProbes()
+	stopUplinkMonitor()
 	listener.StopListener()
 	resolver.ResetConnection()
 	return true
@@ -94,6 +96,7 @@ func handleShutdown() bool {
 	runLock.Lock()
 	isRunning = false
 	pauseProbes()
+	stopUplinkMonitor()
 	runLock.Unlock()
 	adapter.CancelFishportProbes()
 	softRouterGateway.Close()
