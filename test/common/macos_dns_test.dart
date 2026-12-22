@@ -59,6 +59,25 @@ void main() {
     net = TestNetwork();
     dns = MacOSDns(run: net.run);
   });
+  test('unreadable previous USB service does not block Wi-Fi DNS', () async {
+    var absent = false;
+    final client = MacOSDns(run: (cmd, args) async {
+      if (absent && args.contains('iPhone USB 2')) {
+        return ProcessResult(0, 1, '', 'missing');
+      }
+      return net.run(cmd, args);
+    });
+    await client.updateDns(false);
+    absent = true;
+    net.device = 'en0';
+    await client.updateDns(false);
+    expect(net.servers['Office Wi-Fi']!.last, '223.5.5.5');
+    await client.updateDns(true);
+    expect(net.servers['Office Wi-Fi'], ['1.1.1.1', '2606:4700:4700::1111']);
+    absent = false;
+    await client.updateDns(true);
+    expect(net.servers['iPhone USB 2'], isEmpty);
+  });
   test(
     'matches complete enabled device and service including spaces',
     () async {

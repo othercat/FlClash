@@ -9,6 +9,9 @@ import 'package:fl_clash/models/core.dart';
 
 import 'interface.dart';
 import 'transport.dart';
+import 'startup_log.dart';
+
+final startupLog = StartupLog(() => appPath.homeDirPath);
 
 class CoreService extends CoreHandlerInterface {
   static CoreService? _instance;
@@ -107,7 +110,18 @@ class CoreService extends CoreHandlerInterface {
       _handleInvokeCrashEvent();
       return;
     }
-    _process?.stdout.listen((_) {});
+    if (Platform.isMacOS) {
+      _process?.stdout
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .transform(const LineSplitter())
+          .listen((line) {
+            if (line.contains('[Uplink]') || line.contains('[Startup]')) {
+              unawaited(startupLog.record(line));
+            }
+          }, onError: (Object _) {});
+    } else {
+      _process?.stdout.listen((_) {});
+    }
     _process?.stderr.listen((e) {
       final error = utf8.decode(e);
       if (error.isNotEmpty) {
