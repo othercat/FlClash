@@ -109,7 +109,7 @@ func (p *darwinPlatform) detectRouter(env Environment) (link, error) {
 	}
 	preferred := ""
 	if env.RouterAddress == "" {
-		preferred, err = defaultRouteInterface()
+		preferred, err = DefaultRouteInterface()
 		// Preserve the existing path when native RIB data is ambiguous or
 		// unsupported. Never guess a different LAN in that case.
 		if err != nil {
