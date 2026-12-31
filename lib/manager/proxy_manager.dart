@@ -25,6 +25,7 @@ class _ProxyManagerState extends ConsumerState<ProxyManager> {
   Future<void> _updateProxy(ProxyState proxyState) async {
     if (system.isMacOS &&
         (!mounted ||
+            ref.read(setupActionProvider.notifier).stopping ||
             ref.read(systemActionProvider.notifier).exiting ||
             ref.read(proxyStateProvider) != proxyState)) {
       return;
@@ -71,7 +72,14 @@ class _ProxyManagerState extends ConsumerState<ProxyManager> {
           return;
         }
         final state = ref.read(proxyStateProvider);
-        if (state.isStart && state.systemProxy) _scheduleUpdateProxy(state);
+        if (ref.read(setupActionProvider.notifier).stopping) return;
+        if (!state.isStart) {
+          // Retry snapshots for a previously disconnected service.
+          _scheduleUpdateProxy(state);
+          macOS?.updateDns(true);
+          return;
+        }
+        if (state.systemProxy) _scheduleUpdateProxy(state);
         final dns = ref.read(autoSetSystemDnsStateProvider);
         if (state.isStart && dns.a && dns.b) macOS?.updateDns(false);
       });

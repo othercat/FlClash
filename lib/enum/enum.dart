@@ -249,6 +249,7 @@ enum ActionMethod {
   sideLoadExternalProvider,
   startLog,
   stopLog,
+  setProbeSleep,
   startListener,
   stopListener,
   getCountryCode,

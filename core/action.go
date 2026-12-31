@@ -191,6 +191,9 @@ func handleAction(action *Action, result ActionResult) {
 		handleStopLog()
 		result.success(true)
 		return
+	case "setProbeSleep":
+		result.success(setProbeSleep(action.Data))
+		return
 	case startListenerMethod:
 		result.success(handleStartListener())
 		return

@@ -17,7 +17,13 @@ void main() {
       '[Uplink] en28 TCP retransmissions 12/50 in 10s, pausing automatic probes for 1m0s',
     );
     await log.record('[Startup] proxy apply incomplete private');
+    await log.record('[Startup] cpu core=77 private');
+    await log.record('[Startup] cpu app=42 private');
+    await log.record('[Startup] power sleep private');
     final text = await file.readAsString();
+    expect(text, contains('cpu core=77'));
+    expect(text, contains('cpu app=42'));
+    expect(text, contains('power sleep'));
     expect(text, contains('proxy apply incomplete'));
     expect(text, contains('en28'));
     expect(text, contains('12/50'));

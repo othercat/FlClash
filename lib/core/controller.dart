@@ -230,6 +230,9 @@ class CoreController {
     return _interface.updateExternalProvider(providerName);
   }
 
+  Future<bool> setProbeSleep(bool asleep, int sequence) =>
+      _interface.setProbeSleep(asleep, sequence);
+
   Future<bool> startListener() async {
     final started = await _interface.startListener();
     if (started) await _gateways.ready();

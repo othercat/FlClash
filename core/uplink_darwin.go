@@ -176,12 +176,15 @@ func startUplinkMonitor() {
 		// path is a native read. No subprocess is spawned on a stable link.
 		ticker := time.NewTicker(10 * time.Second)
 		defer ticker.Stop()
+		var cpu cpuSample
+		cpu.sample()
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-uplinkChanged:
 			case <-ticker.C:
+				cpu.sample()
 			}
 			m.refresh(ctx, nativeUplink())
 		}

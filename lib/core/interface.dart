@@ -44,6 +44,8 @@ mixin CoreInterface {
 
   Future<String> changeProxy(ChangeProxyParams changeProxyParams);
 
+  Future<bool> setProbeSleep(bool asleep, int sequence);
+
   Future<bool> startListener();
 
   Future<bool> stopListener();
@@ -360,6 +362,16 @@ abstract class CoreHandlerInterface with CoreInterface {
   @override
   FutureOr<void> stopLog() {
     _invoke<bool>(method: ActionMethod.stopLog);
+  }
+
+  @override
+  Future<bool> setProbeSleep(bool asleep, int sequence) async {
+    return await _invoke<bool>(
+          method: ActionMethod.setProbeSleep,
+          data: {'asleep': asleep, 'sequence': sequence},
+          timeout: const Duration(seconds: 3),
+        ) ??
+        false;
   }
 
   @override

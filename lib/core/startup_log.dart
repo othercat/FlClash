@@ -14,6 +14,8 @@ class StartupLog {
     r'route available=(?:true|false) cellular=(?:true|false)|'
     r'cellular protection (?:on for (?:en|pdp_ip)\d+|off)|'
     r'(?:en|pdp_ip)\d+ TCP retransmissions \d+/\d+ in 10s, pausing automatic probes for 1m0s|'
+    r'power (?:sleep|wake|unconfirmed)|cpu (?:app|core)=\d{1,5}|'
+    r'stop (?:proxy|dns|listener) (?:ok|incomplete)|'
     r'proxy (?:apply|restore) (?:ok|incomplete)|'
     r'rollback (?:ok|incomplete)|system ready|stopped)',
   );

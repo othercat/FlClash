@@ -160,4 +160,25 @@ void main() {
       expect(net.writes.last, ['iPhone USB 2', 'Empty']);
     },
   );
+
+  test(
+    'restore retains the snapshot when a successful write has no effect',
+    () async {
+      var ignore = false;
+      final client = MacOSDns(
+        run: (cmd, args) async {
+          if (ignore && args.first == '-setdnsservers') {
+            return ProcessResult(1, 0, '', '');
+          }
+          return net.run(cmd, args);
+        },
+      );
+      await client.updateDns(false);
+      ignore = true;
+      expect(await client.restoreDns(), isFalse);
+      ignore = false;
+      expect(await client.restoreDns(), isTrue);
+      expect(net.servers['iPhone USB 2'], isEmpty);
+    },
+  );
 }

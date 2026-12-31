@@ -5,6 +5,21 @@ import 'package:flutter/scheduler.dart';
 class Render {
   static Render? _instance;
   bool _isPaused = false;
+  bool _displayPaused = false;
+  bool get displayPaused => _displayPaused;
+  bool _resumeOnWake = false;
+
+  void setDisplayPaused(bool paused) {
+    if (paused == _displayPaused) return;
+    _displayPaused = paused;
+    if (paused) {
+      _resumeOnWake = !_isPaused;
+      _pause();
+    } else if (_resumeOnWake) {
+      _resume();
+    }
+  }
+
   final _dispatcher = SchedulerBinding.instance.platformDispatcher;
   FrameCallback? _beginFrame;
   VoidCallback? _drawFrame;
@@ -22,6 +37,7 @@ class Render {
   }
 
   void pause() {
+    if (_displayPaused) _resumeOnWake = false;
     throttler.call(
       FunctionTag.renderPause,
       _pause,
@@ -31,6 +47,10 @@ class Render {
 
   void resume() {
     throttler.cancel(FunctionTag.renderPause);
+    if (_displayPaused) {
+      _resumeOnWake = true;
+      return;
+    }
     _resume();
   }
 

@@ -14,6 +14,9 @@ class MacProxyTransaction {
   static const _types = ['webproxy', 'securewebproxy', 'socksfirewallproxy'];
   final _original = <(String, String), _Endpoint>{};
   final _owned = <(String, String), _Endpoint>{};
+  // A successful address write may enable a previously disabled proxy.
+  // Retain both possible values if the verification read is interrupted.
+  final _restoring = <(String, String), _Endpoint>{};
   final _bypass = <String, List<String>>{};
   final _installed = <String, List<String>>{};
   final _retry = <String>{};
@@ -87,10 +90,12 @@ class MacProxyTransaction {
               final before = await _read(service, kind);
               if (_owned.containsKey(key) &&
                   before != _owned[key] &&
+                  before != _restoring[key] &&
                   !(retry && before == _original[key]))
                 throw const FormatException();
               if (before == desired) continue;
               _original.putIfAbsent(key, () => before);
+              _restoring.remove(key);
               _owned[key] = desired;
               // networksetup -set...proxy also enables that proxy.
               await _command(['-set$kind', service, host, '$port']);
@@ -137,14 +142,33 @@ class MacProxyTransaction {
         if (only != null && service != only) continue;
         final old = _original[key]!;
         final current = await _read(service, kind);
-        if (current == _owned[key]) {
-          if (old.host.isNotEmpty && old.port > 0) {
+        if (current == _owned[key] || current == _restoring[key]) {
+          var observed = current;
+          final hasEndpoint = old.host.isNotEmpty && old.port > 0;
+          if (hasEndpoint &&
+              (current.host != old.host || current.port != old.port)) {
             await _command(['-set$kind', service, old.host, '${old.port}']);
-            _owned[key] = (host: old.host, port: old.port, enabled: true);
+            _restoring[key] = (host: old.host, port: old.port, enabled: true);
+            // A zero exit code doesn't prove that the service accepted it.
+            observed = await _read(service, kind);
+            if (observed.host != old.host || observed.port != old.port) {
+              throw const FormatException();
+            }
+            _owned[key] = observed;
+            _restoring.remove(key);
           }
-          if (!old.enabled)
-            await _command(['-set${kind}state', service, 'off']);
+          if (observed.enabled != old.enabled) {
+            await _command([
+              '-set${kind}state', service, old.enabled ? 'on' : 'off'
+            ]);
+            observed = await _read(service, kind);
+          }
+          // macOS can retain a disabled address even for an empty baseline.
+          if (observed.enabled != old.enabled || (hasEndpoint && observed != old)) {
+            throw const FormatException();
+          }
         }
+        _restoring.remove(key);
         _original.remove(key);
         _owned.remove(key);
       } catch (_) {
@@ -157,6 +181,9 @@ class MacProxyTransaction {
       try {
         if (listEquals(await _exceptions(service), _installed[service])) {
           await _setExceptions(service, _bypass[service]!);
+          if (!listEquals(await _exceptions(service), _bypass[service])) {
+            throw const FormatException();
+          }
         }
         _bypass.remove(service);
         _installed.remove(service);

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/mac_run_stop.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -112,6 +113,9 @@ class CommonAction extends _$CommonAction {
 
 @Riverpod(keepAlive: true)
 class SetupAction extends _$SetupAction {
+  final _macStop = MacRunStop();
+  bool get stopping => _macStop.pending != null;
+  int _request = 0;
   Timer? _updateTimer;
   DateTime? startTime;
 
@@ -136,7 +140,8 @@ class SetupAction extends _$SetupAction {
     ref.read(requestsProvider.notifier).value = FixedList(500);
   }
 
-  Future<void> _handleStart() async {
+  Future<void> _handleStart(int request) async {
+    if (system.isMacOS && (request != _request || stopping)) return;
     startTime ??= DateTime.now();
     //The local status must be updated when performing the run task
     ref.read(commonActionProvider.notifier).updateRunTime();
@@ -144,7 +149,10 @@ class SetupAction extends _$SetupAction {
     if (!ref.read(suspendProvider)) {
       await coreController.startListener();
     }
+    if (system.isMacOS && (request != _request || stopping)) return;
+    _updateTimer?.cancel();
     _updateTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (system.isMacOS && render?.displayPaused == true) return;
       ref.read(commonActionProvider.notifier).updateRunTime();
       ref.read(commonActionProvider.notifier).updateTraffic();
     });
@@ -158,7 +166,43 @@ class SetupAction extends _$SetupAction {
     startTime = null;
     _updateTimer?.cancel();
     _updateTimer = null;
-    await coreController.stopListener();
+    if (!system.isMacOS) {
+      await coreController.stopListener();
+      return;
+    }
+    await _macStop.stop(
+      markStopped: () {
+        debouncer.cancel(FunctionTag.suspend);
+        ref.read(runTimeProvider.notifier).value = null;
+      },
+      restoreProxy: () => proxy!.stopProxy(),
+      restoreDns: () => macOS!.restoreDns(),
+      closeListener: coreController.stopListener,
+      report: (proxyOk, dnsOk, closed) {
+        for (final entry in {
+          'proxy': proxyOk,
+          'dns': dnsOk,
+          'listener': closed,
+        }.entries) {
+          unawaited(
+            startupLog.record(
+              '[Startup] stop ${entry.key} ${entry.value ? "ok" : "incomplete"}',
+            ),
+          );
+        }
+        if (!proxyOk || !dnsOk || !closed) {
+          final l10n = currentAppLocalizations;
+          globalState.showNotifier(
+            [
+              l10n.restoreException,
+              if (!proxyOk) l10n.systemProxy,
+              if (!dnsOk) 'DNS',
+              if (!closed) l10n.tun,
+            ].join(' · '),
+          );
+        }
+      },
+    );
   }
 
   Future<void> initStatus() async {
@@ -181,14 +225,21 @@ class SetupAction extends _$SetupAction {
   }
 
   Future<void> updateStatus(bool isStart, {bool isInit = false}) async {
+    final request = ++_request;
     if (isStart) {
+      final pending = _macStop.pending;
+      if (pending != null) {
+        await pending;
+        if (request != _request) return;
+      }
       if (!isInit) {
         final res = await ref
             .read(coreActionProvider.notifier)
             .tryStartCore(true);
         if (res) return;
         if (!ref.read(initProvider)) return;
-        await _handleStart();
+        await _handleStart(request);
+        if (system.isMacOS && request != _request) return;
         applyProfileDebounce(force: true, silence: true);
       } else {
         globalState.needInitStatus = false;
@@ -197,15 +248,17 @@ class SetupAction extends _$SetupAction {
           await applyProfile(
             force: true,
             preloadInvoke: () async {
-              await _handleStart();
+              await _handleStart(request);
             },
           );
         } catch (_) {
+          if (system.isMacOS && request != _request) return;
           ref.read(runTimeProvider.notifier).value = null;
         }
       }
     } else {
       await handleStop();
+      if (system.isMacOS && request != _request) return;
       coreController.resetTraffic();
       ref.read(trafficsProvider.notifier).clear();
       ref.read(totalTrafficProvider.notifier).value = const Traffic();

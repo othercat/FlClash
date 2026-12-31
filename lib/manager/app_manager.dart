@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
+import 'package:fl_clash/core/service.dart' show startupLog;
+import 'package:fl_clash/manager/mac_power.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/window_manager.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -22,10 +24,19 @@ class AppStateManager extends ConsumerStatefulWidget {
 
 class _AppStateManagerState extends ConsumerState<AppStateManager>
     with WidgetsBindingObserver {
+  MacPower? _power;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (system.isMacOS) {
+      _power = MacPower(
+        coreController.setProbeSleep,
+        (paused) => render?.setDisplayPaused(paused),
+        startupLog.record,
+      )..start();
+    }
     ref.listenManual(checkIpProvider, (prev, next) {
       if (prev != next && next.a && next.c) {
         ref.read(networkDetectionProvider.notifier).startCheck();
@@ -49,6 +60,11 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
       final isStart = ref.read(isStartProvider);
       if (prev != next && isStart) {
         debouncer.call(FunctionTag.suspend, () async {
+          if (!mounted ||
+              !ref.read(isStartProvider) ||
+              ref.read(suspendProvider) != next) {
+            return;
+          }
           if (next == true) {
             await coreController.stopListener();
           } else {
@@ -60,7 +76,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
     });
     if (system.isMacOS) {
       ref.listenManual(autoSetSystemDnsStateProvider, (prev, next) async {
-        if (prev == next) {
+        if (prev == next || ref.read(setupActionProvider.notifier).stopping) {
           return;
         }
         if (next.a == true && next.b == true) {
@@ -74,6 +90,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
 
   @override
   void dispose() {
+    _power?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

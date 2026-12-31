@@ -76,7 +76,8 @@ class MacOSDns {
     if (current == null) return; // retry when the service is available
     // Never revert a change made by the user or another client.
     if (!listEquals(current, [...original, _additional]) ||
-        await _write(service, original)) {
+        (await _write(service, original) &&
+            listEquals(await _read(service), original))) {
       _original.remove(service);
     }
   }
@@ -93,6 +94,11 @@ class MacOSDns {
     if (await _write(service, [...original, _additional])) {
       _original[service] = original;
     }
+  }
+
+  Future<bool> restoreDns() async {
+    await updateDns(true);
+    return _original.isEmpty;
   }
 
   Future<void> updateDns(bool restore) {

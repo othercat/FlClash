@@ -49,6 +49,13 @@ void main() {
 
         final init = await invoke(ActionMethod.getIsInit, null);
         expect(init.data, isFalse);
+        for (final seq in [1, 2, 3, 2, 4]) {
+          final response = await invoke(ActionMethod.setProbeSleep, {
+            'asleep': seq.isOdd,
+            'sequence': seq,
+          });
+          expect(response.data, isTrue);
+        }
         final status = await invoke(ActionMethod.getHotspotGateway, null);
         expect(status.data['enabled'], isFalse);
         expect(status.data['active'], isFalse);

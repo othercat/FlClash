@@ -17,10 +17,14 @@ func pauseProbes() {
 }
 
 func resumeProbes() {
-	if !isRunning || currentConfig == nil {
+	if !isRunning || currentConfig == nil || power.phase == sleeping || power.phase == settling {
 		return
 	}
 	selected := selectedProbePath(currentConfig.General.Mode, config.GetProxyNameList(), tunnel.AllProxies())
+	if power.phase == selectedOnly {
+		resumeSelected(currentConfig.Providers, selected)
+		return
+	}
 	provider.ResumeHealthChecks(currentConfig.Providers, selected)
 }
 
