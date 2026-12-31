@@ -38,6 +38,14 @@ static STATE: Mutex<ServerState> = Mutex::new(ServerState {
     handle: None,
 });
 
+// The IPC thread takes STATE during disconnect and final cleanup. Drop the
+// sender and release the guard before either caller waits for that thread.
+fn take_server_handle() -> Option<thread::JoinHandle<()>> {
+    let mut state = STATE.lock().ok()?;
+    state.tx = None;
+    state.handle.take()
+}
+
 const TYPE_READY: u8 = 0x00;
 const TYPE_CONNECTED: u8 = 0x01;
 const TYPE_DISCONNECTED: u8 = 0x02;
@@ -77,14 +85,7 @@ pub fn restart_ipc_server(
     RUNNING.store(false, Ordering::SeqCst);
     CONNECTED.store(false, Ordering::SeqCst);
 
-    let old_handle = STATE
-        .lock()
-        .map(|mut guard| {
-            guard.tx = None;
-            guard.handle.take()
-        })
-        .unwrap_or(None);
-    if let Some(handle) = old_handle {
+    if let Some(handle) = take_server_handle() {
         ipc_debug!("[IPC] restart_ipc_server: joining old thread...");
         let _ = handle.join();
         ipc_debug!("[IPC] restart_ipc_server: old thread joined");
@@ -132,25 +133,18 @@ fn shutdown_old_fd() {}
 
 #[frb]
 pub fn stop_ipc_server() -> Result<(), String> {
-    ipc_debug!(
-        "[IPC] stop_ipc_server: RUNNING={}",
-        RUNNING.load(Ordering::SeqCst)
-    );
-    if !RUNNING.load(Ordering::SeqCst) {
-        return Err("IPC server is not running".into());
+    // A closed event sink can stop the loop first. Still join any remaining
+    // worker and treat an already stopped server as a successful shutdown.
+    let was_running = RUNNING.swap(false, Ordering::SeqCst);
+    ipc_debug!("[IPC] stop_ipc_server: RUNNING={was_running}");
+    if was_running {
+        shutdown_old_fd();
     }
-
-    shutdown_old_fd();
-
-    RUNNING.store(false, Ordering::SeqCst);
     CONNECTED.store(false, Ordering::SeqCst);
-    if let Ok(mut guard) = STATE.lock() {
-        guard.tx = None;
-        if let Some(handle) = guard.handle.take() {
-            ipc_debug!("[IPC] stop_ipc_server: joining old thread...");
-            let _ = handle.join();
-            ipc_debug!("[IPC] stop_ipc_server: old thread joined");
-        }
+    if let Some(handle) = take_server_handle() {
+        ipc_debug!("[IPC] stop_ipc_server: joining old thread...");
+        let _ = handle.join();
+        ipc_debug!("[IPC] stop_ipc_server: old thread joined");
     }
     Ok(())
 }
@@ -402,5 +396,60 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, gen: u64) {
             "[IPC] io_loop[{gen}]: stale gen (current={}), skipping cleanup",
             GENERATION.load(Ordering::SeqCst)
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    #[test]
+    fn stop_releases_state_before_joining_the_ipc_thread() {
+        // Cancelling the Dart subscription can end the loop before the stop
+        // request arrives. Both paths must reap the worker without an error.
+        for running in [true, false] {
+            check_stop_during_cleanup(running);
+        }
+        stop_ipc_server().expect("repeated stop should be harmless");
+    }
+
+    fn check_stop_during_cleanup(running: bool) {
+        let (tx, rx) = mpsc::channel();
+        let (cleaned, result) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            // Closing the sender wakes the worker. Limit the wait so a
+            // regression reports a failure instead of hanging the test suite.
+            if rx.recv_timeout(Duration::from_secs(2)) != Err(mpsc::RecvTimeoutError::Disconnected)
+            {
+                return;
+            }
+            let deadline = Instant::now() + Duration::from_secs(1);
+            while Instant::now() < deadline {
+                if let Ok(state) = STATE.try_lock() {
+                    cleaned
+                        .send(state.tx.is_none() && state.handle.is_none())
+                        .unwrap();
+                    return;
+                }
+                thread::sleep(Duration::from_millis(1));
+            }
+        });
+        {
+            let mut state = STATE.lock().unwrap();
+            state.tx = Some(tx);
+            state.handle = Some(worker);
+        }
+        RUNNING.store(running, Ordering::SeqCst);
+        CONNECTED.store(running, Ordering::SeqCst);
+
+        stop_ipc_server().unwrap();
+        assert_eq!(
+            result.try_recv(),
+            Ok(true),
+            "IPC cleanup could not lock STATE"
+        );
+        assert!(!ipc_server_status());
+        assert!(!is_ipc_connected());
     }
 }
