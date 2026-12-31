@@ -36,6 +36,7 @@
 
         <provider
             android:name=".FilesProvider"
+            android:enabled="false"
             android:authorities="${applicationId}.files"
             android:exported="true"
             android:grantUriPermissions="true"
