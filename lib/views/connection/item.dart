@@ -173,7 +173,7 @@ class TrackerInfoItem extends ConsumerWidget {
   }
 }
 
-class TrackerInfoDetailView extends StatelessWidget {
+class TrackerInfoDetailView extends ConsumerWidget {
   final TrackerInfo trackerInfo;
 
   const TrackerInfoDetailView({super.key, required this.trackerInfo});
@@ -277,12 +277,21 @@ class TrackerInfoDetailView extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
+    final capturing = ref.watch(
+      appSettingProvider.select((settings) => settings.openLogs),
+    );
+    final showId =
+        capturing &&
+        trackerInfo.metadata.network.toLowerCase() == 'tcp' &&
+        RegExp(r'^[0-9a-fA-F]{8}-').hasMatch(trackerInfo.id);
     final items = [
       _buildItem(
         title: appLocalizations.creationTime,
-        desc: trackerInfo.start.showFull,
+        desc: showId
+            ? '${trackerInfo.start.showFull} · #${trackerInfo.id.substring(0, 8)}'
+            : trackerInfo.start.showFull,
       ),
       if (_getProcessText().isNotEmpty)
         _buildItem(title: appLocalizations.process, desc: _getProcessText()),

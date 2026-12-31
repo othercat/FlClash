@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
-	"github.com/metacubex/mihomo/common/observable"
 	"github.com/metacubex/mihomo/component/mmdb"
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/component/updater"
@@ -31,7 +30,6 @@ import (
 var (
 	isInit            = false
 	externalProviders = map[string]cp.Provider{}
-	logSubscriber     observable.Subscription[log.Event]
 )
 
 func handleInitClash(paramsString string) bool {
@@ -93,6 +91,7 @@ func handleForceGC() {
 }
 
 func handleShutdown() bool {
+	handleStopLog()
 	runLock.Lock()
 	isRunning = false
 	pauseProbes()
@@ -438,33 +437,6 @@ func handleSuspend(suspended bool) bool {
 		tunnel.OnRunning()
 	}
 	return true
-}
-
-func handleStartLog() {
-	if logSubscriber != nil {
-		log.UnSubscribe(logSubscriber)
-		logSubscriber = nil
-	}
-	logSubscriber = log.Subscribe()
-	go func() {
-		for logData := range logSubscriber {
-			if logData.LogLevel < log.Level() {
-				continue
-			}
-			message := &Message{
-				Type: LogMessage,
-				Data: logData,
-			}
-			sendMessage(*message)
-		}
-	}()
-}
-
-func handleStopLog() {
-	if logSubscriber != nil {
-		log.UnSubscribe(logSubscriber)
-		logSubscriber = nil
-	}
 }
 
 func handleGetCountryCode(ip string, fn func(value string)) {

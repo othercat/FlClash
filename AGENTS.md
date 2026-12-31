@@ -29,6 +29,31 @@ Read these only when the task touches their area:
 - For CI parity, verify with `flutter pub get`, `flutter analyze --no-fatal-infos`, and
   `flutter test --reporter expanded` when practical.
 
+## Shared Flutter UI and performance acceptance
+
+Use one Flutter widget tree, navigation model and Riverpod state layer for Android, Windows, macOS and Linux.
+Adapt layout to the available width and input devices. Keep platform capabilities behind the existing managers and
+`CoreController`. Preserve Android VPN/FFI and desktop IPC, tray, proxy and power handling. Keep device provisioning
+out of shared startup. Load expensive views on demand and keep diagnostic capture opt-in.
+
+For changes to shared UI or core behavior, protect MBP14 as the primary daily-use machine. Compare the last accepted
+build with the candidate on the same isolated host (MBP16 for Mac comparisons), with matching release settings,
+synthetic profiles, traffic, window state, warm-up and sampling time. Alternate run order and report the median of
+repeated runs. Measure the UI, core and helpers together, using the same memory metric and one logical CPU as 100%.
+Test normal use with capture off and report diagnostic overhead separately.
+
+| Metric | Acceptance relative to baseline |
+| --- | --- |
+| Resident memory | Increase of at most 20 MB |
+| Background CPU | Increase of at most 0.5 percentage points |
+| Sustained proxy throughput | Decrease of at most 3% |
+| Hidden window | No continuous frame rendering once settled |
+| Sleep, wake and network recovery | No regression in proxy, DNS, connectivity or restoration behavior |
+
+Record revisions, environment, workload, measurements and untested cases. A component benchmark cannot certify
+the full app. Keep office networking and the running daily client untouched. Test real sleep and network changes
+only in an authorized isolated environment.
+
 ## Repo Skills
 
 Use repo skills from `.agents/skills/` when a task matches their descriptions. Current skills cover localization,
