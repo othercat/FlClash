@@ -810,12 +810,32 @@ class MessageLookup extends MessageLookupByLibrary {
     "value": MessageLookupByLibrary.simpleMessage("值"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("活力"),
     "view": MessageLookupByLibrary.simpleMessage("查看"),
+    "vpnAlways": MessageLookupByLibrary.simpleMessage("始终开启 VPN"),
+    "vpnBlock": MessageLookupByLibrary.simpleMessage("阻止未使用 VPN 的连接"),
+    "vpnCheckSystem": MessageLookupByLibrary.simpleMessage("请在系统确认"),
     "vpnConfigChangeDetected": MessageLookupByLibrary.simpleMessage(
       "检测到VPN相关配置改动",
     ),
+    "vpnConfigured": MessageLookupByLibrary.simpleMessage("三项已设置"),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "通过VpnService自动路由系统所有流量",
     ),
+    "vpnManagedStop": MessageLookupByLibrary.simpleMessage(
+      "已保持连接。如需停止，请在系统 VPN 设置中先关掉阻断和始终开启，再返回应用。停用保护后，共享设备可能直连。",
+    ),
+    "vpnManualPath": MessageLookupByLibrary.simpleMessage(
+      "请从系统设置的「网络和互联网」进入 VPN 或热点与网络共享。",
+    ),
+    "vpnOff": MessageLookupByLibrary.simpleMessage("未开启"),
+    "vpnOn": MessageLookupByLibrary.simpleMessage("已开启"),
+    "vpnOpenSharing": MessageLookupByLibrary.simpleMessage("打开热点与网络共享"),
+    "vpnOpenSystem": MessageLookupByLibrary.simpleMessage("打开 VPN 设置"),
+    "vpnProtection": MessageLookupByLibrary.simpleMessage("VPN 保护"),
+    "vpnProtectionGuide": MessageLookupByLibrary.simpleMessage(
+      "在 FlClash 9RT 旁点齿轮，开启前两项。始终开启可帮助异常恢复，阻断可在 VPN 中断时断网。使用 USB 共享或热点时还要开启第三项。",
+    ),
+    "vpnReview": MessageLookupByLibrary.simpleMessage("检查设置"),
+    "vpnShare": MessageLookupByLibrary.simpleMessage("对已连接的设备使用 VPN"),
     "vpnTip": MessageLookupByLibrary.simpleMessage("重启VPN后改变生效"),
     "webDAVConfiguration": MessageLookupByLibrary.simpleMessage("WebDAV配置"),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("白名单模式"),

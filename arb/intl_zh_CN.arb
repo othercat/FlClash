@@ -584,5 +584,19 @@
   "softRouterDNSFailed": "旁路由 DNS 无法启动，请检查所选 IP 地址及 DNS 端口占用。",
   "softRouterFailed": "旁路由设置失败，请查看日志中的具体原因。",
   "bypassRouterAutoAddress": "自动（跟随当前网络）",
-  "bypassRouterIPv4Active": "IPv4 网关 / DNS：{address}\nIPv6：等待局域网和 TUN 具备可用的 IPv6 地址"
+  "bypassRouterIPv4Active": "IPv4 网关 / DNS：{address}\nIPv6：等待局域网和 TUN 具备可用的 IPv6 地址",
+  "vpnProtection": "VPN 保护",
+  "vpnReview": "检查设置",
+  "vpnConfigured": "三项已设置",
+  "vpnManagedStop": "已保持连接。如需停止，请在系统 VPN 设置中先关掉阻断和始终开启，再返回应用。停用保护后，共享设备可能直连。",
+  "vpnProtectionGuide": "在 FlClash 9RT 旁点齿轮，开启前两项。始终开启可帮助异常恢复，阻断可在 VPN 中断时断网。使用 USB 共享或热点时还要开启第三项。",
+  "vpnAlways": "始终开启 VPN",
+  "vpnBlock": "阻止未使用 VPN 的连接",
+  "vpnShare": "对已连接的设备使用 VPN",
+  "vpnOn": "已开启",
+  "vpnOff": "未开启",
+  "vpnCheckSystem": "请在系统确认",
+  "vpnOpenSystem": "打开 VPN 设置",
+  "vpnOpenSharing": "打开热点与网络共享",
+  "vpnManualPath": "请从系统设置的「网络和互联网」进入 VPN 或热点与网络共享。"
 }

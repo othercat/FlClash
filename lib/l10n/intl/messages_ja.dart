@@ -931,12 +931,32 @@ class MessageLookup extends MessageLookupByLibrary {
     "value": MessageLookupByLibrary.simpleMessage("値"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("ビブラント"),
     "view": MessageLookupByLibrary.simpleMessage("表示"),
+    "vpnAlways": MessageLookupByLibrary.simpleMessage("常時接続 VPN"),
+    "vpnBlock": MessageLookupByLibrary.simpleMessage("VPN 以外の接続をブロック"),
+    "vpnCheckSystem": MessageLookupByLibrary.simpleMessage("システムで確認"),
     "vpnConfigChangeDetected": MessageLookupByLibrary.simpleMessage(
       "VPN設定の変更が検出されました",
     ),
+    "vpnConfigured": MessageLookupByLibrary.simpleMessage("3 項目を設定済み"),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "VpnService経由で全システムトラフィックをルーティング",
     ),
+    "vpnManagedStop": MessageLookupByLibrary.simpleMessage(
+      "接続を維持しました。停止するには、システムの VPN 設定でブロックと常時接続をオフにしてから戻ってください。共有端末が直接接続する場合があります。",
+    ),
+    "vpnManualPath": MessageLookupByLibrary.simpleMessage(
+      "設定の「ネットワークとインターネット」で VPN またはテザリングを選んでください。",
+    ),
+    "vpnOff": MessageLookupByLibrary.simpleMessage("オフ"),
+    "vpnOn": MessageLookupByLibrary.simpleMessage("オン"),
+    "vpnOpenSharing": MessageLookupByLibrary.simpleMessage("テザリング設定を開く"),
+    "vpnOpenSystem": MessageLookupByLibrary.simpleMessage("VPN 設定を開く"),
+    "vpnProtection": MessageLookupByLibrary.simpleMessage("VPN 保護"),
+    "vpnProtectionGuide": MessageLookupByLibrary.simpleMessage(
+      "FlClash 9RT の歯車から最初の 2 項目を有効にします。常時接続は再接続を助け、ブロックは VPN 切断時に通信を遮断します。USB やテザリングには 3 番目の項目も必要です。",
+    ),
+    "vpnReview": MessageLookupByLibrary.simpleMessage("設定を確認"),
+    "vpnShare": MessageLookupByLibrary.simpleMessage("接続中のデバイスに VPN を使用"),
     "vpnTip": MessageLookupByLibrary.simpleMessage("変更はVPN再起動後に有効"),
     "webDAVConfiguration": MessageLookupByLibrary.simpleMessage("WebDAV設定"),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("ホワイトリストモード"),

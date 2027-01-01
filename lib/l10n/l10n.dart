@@ -4828,6 +4828,131 @@ class AppLocalizations {
       args: [address],
     );
   }
+
+  /// `VPN protection`
+  String get vpnProtection {
+    return Intl.message(
+      'VPN protection',
+      name: 'vpnProtection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Review settings`
+  String get vpnReview {
+    return Intl.message(
+      'Review settings',
+      name: 'vpnReview',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `All three configured`
+  String get vpnConfigured {
+    return Intl.message(
+      'All three configured',
+      name: 'vpnConfigured',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connection kept. To stop, turn off blocking and always-on in Android VPN settings, then return here. Shared devices may then connect directly.`
+  String get vpnManagedStop {
+    return Intl.message(
+      'Connection kept. To stop, turn off blocking and always-on in Android VPN settings, then return here. Shared devices may then connect directly.',
+      name: 'vpnManagedStop',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Tap the gear beside FlClash 9RT and enable the first two options. Always-on helps recovery. Blocking cuts access if the VPN drops. For USB or hotspot sharing, also enable the third option.`
+  String get vpnProtectionGuide {
+    return Intl.message(
+      'Tap the gear beside FlClash 9RT and enable the first two options. Always-on helps recovery. Blocking cuts access if the VPN drops. For USB or hotspot sharing, also enable the third option.',
+      name: 'vpnProtectionGuide',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Always-on VPN`
+  String get vpnAlways {
+    return Intl.message('Always-on VPN', name: 'vpnAlways', desc: '', args: []);
+  }
+
+  /// `Block connections without VPN`
+  String get vpnBlock {
+    return Intl.message(
+      'Block connections without VPN',
+      name: 'vpnBlock',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use VPN for connected devices`
+  String get vpnShare {
+    return Intl.message(
+      'Use VPN for connected devices',
+      name: 'vpnShare',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `On`
+  String get vpnOn {
+    return Intl.message('On', name: 'vpnOn', desc: '', args: []);
+  }
+
+  /// `Off`
+  String get vpnOff {
+    return Intl.message('Off', name: 'vpnOff', desc: '', args: []);
+  }
+
+  /// `Check in Android`
+  String get vpnCheckSystem {
+    return Intl.message(
+      'Check in Android',
+      name: 'vpnCheckSystem',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open VPN settings`
+  String get vpnOpenSystem {
+    return Intl.message(
+      'Open VPN settings',
+      name: 'vpnOpenSystem',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open hotspot & tethering`
+  String get vpnOpenSharing {
+    return Intl.message(
+      'Open hotspot & tethering',
+      name: 'vpnOpenSharing',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open Settings, then Network & internet and choose VPN or Hotspot & tethering.`
+  String get vpnManualPath {
+    return Intl.message(
+      'Open Settings, then Network & internet and choose VPN or Hotspot & tethering.',
+      name: 'vpnManualPath',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

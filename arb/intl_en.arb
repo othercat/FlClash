@@ -584,5 +584,19 @@
   "softRouterDNSFailed": "Could not start bypass router DNS. Check the selected IP address and whether its DNS port is in use.",
   "softRouterFailed": "Could not update bypass router mode. Check the log for details.",
   "bypassRouterAutoAddress": "Automatic (follow current network)",
-  "bypassRouterIPv4Active": "IPv4 gateway / DNS: {address}\nIPv6: waiting for usable LAN and TUN IPv6 addresses"
+  "bypassRouterIPv4Active": "IPv4 gateway / DNS: {address}\nIPv6: waiting for usable LAN and TUN IPv6 addresses",
+  "vpnProtection": "VPN protection",
+  "vpnReview": "Review settings",
+  "vpnConfigured": "All three configured",
+  "vpnManagedStop": "Connection kept. To stop, turn off blocking and always-on in Android VPN settings, then return here. Shared devices may then connect directly.",
+  "vpnProtectionGuide": "Tap the gear beside FlClash 9RT and enable the first two options. Always-on helps recovery. Blocking cuts access if the VPN drops. For USB or hotspot sharing, also enable the third option.",
+  "vpnAlways": "Always-on VPN",
+  "vpnBlock": "Block connections without VPN",
+  "vpnShare": "Use VPN for connected devices",
+  "vpnOn": "On",
+  "vpnOff": "Off",
+  "vpnCheckSystem": "Check in Android",
+  "vpnOpenSystem": "Open VPN settings",
+  "vpnOpenSharing": "Open hotspot & tethering",
+  "vpnManualPath": "Open Settings, then Network & internet and choose VPN or Hotspot & tethering."
 }

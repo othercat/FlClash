@@ -5,6 +5,8 @@ import 'package:fl_clash/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'vpn_protection.dart';
+
 class StartButton extends ConsumerStatefulWidget {
   const StartButton({super.key});
 
@@ -46,7 +48,18 @@ class _StartButtonState extends ConsumerState<StartButton>
     super.dispose();
   }
 
-  void handleSwitchStart() {
+  bool _checking = false;
+
+  Future<void> handleSwitchStart() async {
+    if (_checking) return;
+    if (hasVpnProtection && isStart) {
+      _checking = true;
+      try {
+        if (await keepManagedVpn(context) || !mounted || !isStart) return;
+      } finally {
+        _checking = false;
+      }
+    }
     isStart = !isStart;
     updateController();
     debouncer.call(FunctionTag.updateStatus, () {

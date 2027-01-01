@@ -1,9 +1,12 @@
 package com.follow.clash
 
+import android.net.VpnService
+import android.os.SystemClock
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.ServiceDelegate
 import com.follow.clash.common.formatString
 import com.follow.clash.common.intent
+import com.follow.clash.plugins.VpnExit
 import com.follow.clash.service.IAckInterface
 import com.follow.clash.service.ICallbackInterface
 import com.follow.clash.service.IEventInterface
@@ -13,6 +16,8 @@ import com.follow.clash.service.IVoidInterface
 import com.follow.clash.service.RemoteService
 import com.follow.clash.service.models.NotificationParams
 import com.follow.clash.service.models.VpnOptions
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -28,9 +33,38 @@ object Service {
 
     var onServiceDisconnected: ((String) -> Unit)? = null
 
+    private var nextRecoveryAt = 0L
+
+    private fun canRecover(): Boolean = runCatching {
+        State.sharedState.vpnOptions?.enable == true &&
+            VpnService.prepare(GlobalState.application) == null &&
+            !VpnExit.active()
+    }.getOrDefault(false)
+
     private fun handleServiceDisconnected(message: String) {
-        onServiceDisconnected?.let {
-            it(message)
+        val owner = VpnProtection.owner.takeIf { State.runStateFlow.value == RunState.START }
+        if (VpnProtection.supported) {
+            // A recreated service must not inherit the dead process's timer
+            // or ignore SERVICE_CREATED when there is no Flutter activity.
+            State.runTime = 0
+            State.runStateFlow.tryEmit(RunState.STOP)
+        }
+        onServiceDisconnected?.invoke(message)
+        if (owner == null) return
+
+        // A bound service can disappear without Android starting it again.
+        // Let the disconnect propagate before using the normal start path.
+        // A repeated crash must not cause an unbounded reconnect loop.
+        GlobalState.launch {
+            delay(1500)
+            if (State.runStateFlow.value != RunState.STOP || VpnProtection.owner !== owner) return@launch
+            if (!canRecover() || VpnProtection.owner !== owner) return@launch
+            val now = SystemClock.elapsedRealtime()
+            synchronized(this@Service) {
+                if (now < nextRecoveryAt) return@launch
+                nextRecoveryAt = now + 60_000
+            }
+            State.handleStartServiceAction()
         }
     }
 
@@ -164,14 +198,17 @@ object Service {
 
 
     suspend fun startService(options: VpnOptions, runTime: Long): Long {
-        return delegate.useService {
+        val started = delegate.useService {
             awaitIResultInterface { callback ->
                 it.startService(options, runTime, callback)
             }
         }.getOrNull() ?: 0L
+        if (started > 0 && options.enable) VpnProtection.watch() else VpnProtection.clear()
+        return started
     }
 
     suspend fun stopService(): Long {
+        VpnProtection.clear()
         return delegate.useService {
             awaitIResultInterface { callback ->
                 it.stopService(callback)

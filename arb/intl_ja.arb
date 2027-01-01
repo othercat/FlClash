@@ -584,5 +584,19 @@
   "softRouterDNSFailed": "バイパスルーターDNSを開始できません。IPアドレスとDNSポートの使用状況を確認してください。",
   "softRouterFailed": "設定できませんでした。詳細はログを確認してください。",
   "bypassRouterAutoAddress": "自動（現在のネットワークに追従）",
-  "bypassRouterIPv4Active": "IPv4ゲートウェイ / DNS: {address}\nIPv6: LANとTUNの利用可能なIPv6アドレスを待機中"
+  "bypassRouterIPv4Active": "IPv4ゲートウェイ / DNS: {address}\nIPv6: LANとTUNの利用可能なIPv6アドレスを待機中",
+  "vpnProtection": "VPN 保護",
+  "vpnReview": "設定を確認",
+  "vpnConfigured": "3 項目を設定済み",
+  "vpnManagedStop": "接続を維持しました。停止するには、システムの VPN 設定でブロックと常時接続をオフにしてから戻ってください。共有端末が直接接続する場合があります。",
+  "vpnProtectionGuide": "FlClash 9RT の歯車から最初の 2 項目を有効にします。常時接続は再接続を助け、ブロックは VPN 切断時に通信を遮断します。USB やテザリングには 3 番目の項目も必要です。",
+  "vpnAlways": "常時接続 VPN",
+  "vpnBlock": "VPN 以外の接続をブロック",
+  "vpnShare": "接続中のデバイスに VPN を使用",
+  "vpnOn": "オン",
+  "vpnOff": "オフ",
+  "vpnCheckSystem": "システムで確認",
+  "vpnOpenSystem": "VPN 設定を開く",
+  "vpnOpenSharing": "テザリング設定を開く",
+  "vpnManualPath": "設定の「ネットワークとインターネット」で VPN またはテザリングを選んでください。"
 }

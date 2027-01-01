@@ -1137,11 +1137,39 @@ class MessageLookup extends MessageLookupByLibrary {
     "value": MessageLookupByLibrary.simpleMessage("Value"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("Vibrant"),
     "view": MessageLookupByLibrary.simpleMessage("View"),
+    "vpnAlways": MessageLookupByLibrary.simpleMessage("Always-on VPN"),
+    "vpnBlock": MessageLookupByLibrary.simpleMessage(
+      "Block connections without VPN",
+    ),
+    "vpnCheckSystem": MessageLookupByLibrary.simpleMessage("Check in Android"),
     "vpnConfigChangeDetected": MessageLookupByLibrary.simpleMessage(
       "VPN configuration change detected",
     ),
+    "vpnConfigured": MessageLookupByLibrary.simpleMessage(
+      "All three configured",
+    ),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "Auto routes all system traffic through VpnService",
+    ),
+    "vpnManagedStop": MessageLookupByLibrary.simpleMessage(
+      "Connection kept. To stop, turn off blocking and always-on in Android VPN settings, then return here. Shared devices may then connect directly.",
+    ),
+    "vpnManualPath": MessageLookupByLibrary.simpleMessage(
+      "Open Settings, then Network & internet and choose VPN or Hotspot & tethering.",
+    ),
+    "vpnOff": MessageLookupByLibrary.simpleMessage("Off"),
+    "vpnOn": MessageLookupByLibrary.simpleMessage("On"),
+    "vpnOpenSharing": MessageLookupByLibrary.simpleMessage(
+      "Open hotspot & tethering",
+    ),
+    "vpnOpenSystem": MessageLookupByLibrary.simpleMessage("Open VPN settings"),
+    "vpnProtection": MessageLookupByLibrary.simpleMessage("VPN protection"),
+    "vpnProtectionGuide": MessageLookupByLibrary.simpleMessage(
+      "Tap the gear beside FlClash 9RT and enable the first two options. Always-on helps recovery. Blocking cuts access if the VPN drops. For USB or hotspot sharing, also enable the third option.",
+    ),
+    "vpnReview": MessageLookupByLibrary.simpleMessage("Review settings"),
+    "vpnShare": MessageLookupByLibrary.simpleMessage(
+      "Use VPN for connected devices",
     ),
     "vpnTip": MessageLookupByLibrary.simpleMessage(
       "Changes take effect after restarting the VPN",

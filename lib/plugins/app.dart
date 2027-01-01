@@ -30,6 +30,33 @@ class App {
     return _instance!;
   }
 
+  Future<Map<String, bool?>> vpnProtection() async {
+    try {
+      return await methodChannel.invokeMapMethod<String, bool?>(
+            'vpnProtection',
+          ) ??
+          const {};
+    } on PlatformException {
+      return const {};
+    } on MissingPluginException {
+      return const {};
+    }
+  }
+
+  Future<bool> openVpnSettings({required bool sharing}) async {
+    try {
+      return await methodChannel.invokeMethod<bool>(
+            'openVpnSettings',
+            sharing,
+          ) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   Future<String?> readVpnExit() {
     return methodChannel.invokeMethod<String>('readVpnExit');
   }

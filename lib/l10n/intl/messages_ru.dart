@@ -1204,11 +1204,39 @@ class MessageLookup extends MessageLookupByLibrary {
     "value": MessageLookupByLibrary.simpleMessage("Значение"),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("Яркие"),
     "view": MessageLookupByLibrary.simpleMessage("Просмотр"),
+    "vpnAlways": MessageLookupByLibrary.simpleMessage("Постоянная VPN"),
+    "vpnBlock": MessageLookupByLibrary.simpleMessage(
+      "Блокировать соединения без VPN",
+    ),
+    "vpnCheckSystem": MessageLookupByLibrary.simpleMessage("См. в настройках"),
     "vpnConfigChangeDetected": MessageLookupByLibrary.simpleMessage(
       "Обнаружено изменение конфигурации VPN",
     ),
+    "vpnConfigured": MessageLookupByLibrary.simpleMessage(
+      "Все три параметра заданы",
+    ),
     "vpnEnableDesc": MessageLookupByLibrary.simpleMessage(
       "Автоматически направляет весь системный трафик через VpnService",
+    ),
+    "vpnManagedStop": MessageLookupByLibrary.simpleMessage(
+      "Подключение сохранено. Чтобы остановить VPN, отключите блокировку и постоянную VPN в настройках Android и вернитесь сюда. Подключённые устройства могут выйти в сеть напрямую.",
+    ),
+    "vpnManualPath": MessageLookupByLibrary.simpleMessage(
+      "В настройках сети и интернета откройте VPN или точку доступа.",
+    ),
+    "vpnOff": MessageLookupByLibrary.simpleMessage("Выкл."),
+    "vpnOn": MessageLookupByLibrary.simpleMessage("Вкл."),
+    "vpnOpenSharing": MessageLookupByLibrary.simpleMessage(
+      "Точка доступа и модем",
+    ),
+    "vpnOpenSystem": MessageLookupByLibrary.simpleMessage("Настройки VPN"),
+    "vpnProtection": MessageLookupByLibrary.simpleMessage("Защита VPN"),
+    "vpnProtectionGuide": MessageLookupByLibrary.simpleMessage(
+      "Нажмите шестерёнку рядом с FlClash 9RT и включите первые два пункта. Постоянная VPN помогает восстановить соединение. Блокировка отключает доступ при обрыве. Для USB и точки доступа включите и третий пункт.",
+    ),
+    "vpnReview": MessageLookupByLibrary.simpleMessage("Проверить настройки"),
+    "vpnShare": MessageLookupByLibrary.simpleMessage(
+      "Использовать VPN для подключённых устройств",
     ),
     "vpnTip": MessageLookupByLibrary.simpleMessage(
       "Изменения вступят в силу после перезапуска VPN",

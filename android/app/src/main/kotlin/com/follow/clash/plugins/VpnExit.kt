@@ -25,6 +25,13 @@ internal object VpnExit {
     }
 
     @Suppress("DEPRECATION")
+    fun active(): Boolean {
+        val cm = GlobalState.application.getSystemService(ConnectivityManager::class.java)
+            ?: return true // No reliable way to rule out an existing tunnel.
+        return cm.allNetworks.any { owns(cm, it) }
+    }
+
+    @Suppress("DEPRECATION")
     suspend fun read(): String? {
         val context = GlobalState.application
         if (context.packageName != "dev.othercat.flclash.ninert") return null
