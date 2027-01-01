@@ -100,6 +100,45 @@ class Request {
     'https://ipinfo.io/json': IpInfo.fromIpInfoIoJson,
   };
 
+  // A failed VPN probe must not trigger the normal group of IP lookups.
+  Future<Result<IpInfo?>> checkVpnExit({
+    required Future<String?> Function() read,
+    required CancelToken cancelToken,
+  }) async {
+    if (cancelToken.isCancelled) return Result.error('cancelled');
+    try {
+      final text = await read().timeout(const Duration(seconds: 10));
+      if (cancelToken.isCancelled) return Result.error('cancelled');
+      if (text == null || text.length > 2048) return Result.success(null);
+      final data = <String, String>{};
+      for (final line in const LineSplitter().convert(text)) {
+        final i = line.indexOf('=');
+        if (i < 1) continue;
+        final key = line.substring(0, i);
+        if (data.containsKey(key)) return Result.success(null);
+        data[key] = line.substring(i + 1);
+      }
+      final address = InternetAddress.tryParse(data['ip'] ?? '');
+      final country = data['loc'] ?? '';
+      final timestamp = double.tryParse(data['ts'] ?? '');
+      final now = DateTime.now().millisecondsSinceEpoch / 1000;
+      if (address == null ||
+          address.isLoopback ||
+          address.isLinkLocal ||
+          address.isMulticast ||
+          data['h'] != 'speed.cloudflare.com' ||
+          !RegExp(r'^[A-Z]{2}$').hasMatch(country) ||
+          timestamp == null ||
+          !timestamp.isFinite ||
+          (timestamp - now).abs() > 60) {
+        return Result.success(null);
+      }
+      return Result.success(IpInfo(ip: address.address, countryCode: country));
+    } on Exception {
+      return Result.success(null);
+    }
+  }
+
   Future<Result<IpInfo?>> checkIp({CancelToken? cancelToken}) async {
     var failureCount = 0;
     final token = cancelToken ?? CancelToken();

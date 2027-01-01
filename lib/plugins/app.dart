@@ -30,6 +30,10 @@ class App {
     return _instance!;
   }
 
+  Future<String?> readVpnExit() {
+    return methodChannel.invokeMethod<String>('readVpnExit');
+  }
+
   Future<bool?> moveTaskToBack() async {
     return methodChannel.invokeMethod<bool>('moveTaskToBack');
   }

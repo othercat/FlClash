@@ -115,6 +115,19 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
+            "readVpnExit" -> {
+                scope.launch(Dispatchers.IO) {
+                    val trace = try {
+                        VpnExit.read()
+                    } catch (_: java.io.IOException) {
+                        null
+                    } catch (_: SecurityException) {
+                        null
+                    }
+                    result.success(trace)
+                }
+            }
+
             "moveTaskToBack" -> {
                 activityRef?.get()?.moveTaskToBack(true)
                 result.success(true)
