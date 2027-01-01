@@ -3,6 +3,8 @@ package com.follow.clash
 import android.app.Activity
 import android.content.Intent
 import android.database.ContentObserver
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Handler
 import android.os.Looper
@@ -22,6 +24,26 @@ internal object VpnProtection {
     fun alwaysOn(): Boolean? = if (supported && Build.VERSION.SDK_INT >= 29) {
         runCatching { query.isAlwaysOn }.getOrNull()
     } else false
+
+    // A force-stop clears all in-process ownership tokens. Until a VPN exists
+    // the live service query can return false. Lockdown is a readable policy
+    // flag, not proof of ownership: prepare() also has to accept this package.
+    // Android rejects another package while an always-on owner is configured.
+    @Suppress("DEPRECATION")
+    fun shouldResumeOnOpen(activity: Activity?): Boolean {
+        if (!supported || activity == null || activity.isFinishing || activity.isDestroyed) return false
+        return runCatching {
+            val app = GlobalState.application
+            fun managed() = alwaysOn() == true ||
+                Settings.Secure.getInt(app.contentResolver, "always_on_vpn_lockdown", 0) == 1
+            if (State.runStateFlow.value != RunState.STOP || !managed()) return false
+            val cm = app.getSystemService(ConnectivityManager::class.java) ?: return false
+            if (cm.allNetworks.any {
+                    cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+                }) return false
+            VpnService.prepare(app) == null && managed() && State.runStateFlow.value == RunState.STOP
+        }.getOrDefault(false)
+    }
 
     // Watch only the policy key while an actual VPN session is in use.
     // A fresh token on each change cancels any recovery for a previous policy.

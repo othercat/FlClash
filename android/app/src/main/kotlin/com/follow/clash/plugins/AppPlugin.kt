@@ -117,6 +117,9 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
             "vpnProtection" -> result.success(VpnProtection.read())
+            "resumeProtectedVpn" -> result.success(
+                VpnProtection.shouldResumeOnOpen(activityRef?.get())
+            )
             "openVpnSettings" -> result.success(
                 VpnProtection.open(activityRef?.get(), call.arguments == true)
             )

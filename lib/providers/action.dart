@@ -214,10 +214,24 @@ class SetupAction extends _$SetupAction {
     if (system.isAndroid) {
       await _updateStartTime();
     }
-    final status = isStart == true
-        ? true
-        : ref.read(appSettingProvider).autoRun;
-    if (status == true) {
+    var status = isStart || ref.read(appSettingProvider).autoRun;
+    if (!status &&
+        const bool.hasEnvironment('NINERT_SEED_SHA256') &&
+        system.isAndroid &&
+        ref.read(vpnSettingProvider).enable &&
+        ref.read(currentProfileProvider) != null) {
+      final request = _request;
+      final profileId = ref.read(currentProfileIdProvider);
+      final resume = await app?.resumeProtectedVpn();
+      if (!ref.mounted || request != _request || !globalState.needInitStatus) {
+        return;
+      }
+      status =
+          resume == true &&
+          ref.read(vpnSettingProvider).enable &&
+          profileId == ref.read(currentProfileProvider)?.id;
+    }
+    if (status) {
       await updateStatus(true, isInit: true);
     } else {
       await applyProfile(force: true);

@@ -43,6 +43,17 @@ class App {
     }
   }
 
+  Future<bool> resumeProtectedVpn() async {
+    try {
+      return await methodChannel.invokeMethod<bool>('resumeProtectedVpn') ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   Future<bool> openVpnSettings({required bool sharing}) async {
     try {
       return await methodChannel.invokeMethod<bool>(
