@@ -33,7 +33,7 @@ class _CoreContainerState extends ConsumerState<CoreManager>
 
   void _syncCapture() {
     if (_logging || (_tools?.capturing ?? false)) {
-      coreController.startLog();
+      coreController.startLog(wakeDiagnostics: _tools?.capturing ?? false);
     } else {
       coreController.stopLog();
     }
@@ -51,6 +51,7 @@ class _CoreContainerState extends ConsumerState<CoreManager>
       return;
     }
     final tools = DiagnosticTools(
+      macDns: true,
       status: () => {
         'core': ref.read(coreStatusProvider).name,
         'started': ref.read(isStartProvider),
@@ -142,6 +143,11 @@ class _CoreContainerState extends ConsumerState<CoreManager>
   @override
   void onLog(Log log) {
     _tools?.record(log.payload);
+    if (log.payload.startsWith('[Wake DNS] ') ||
+        log.payload.startsWith('[Wake timing] ') ||
+        log.payload.startsWith('[Wake TCP] ')) {
+      return;
+    }
     if (_tools != null && !_logging) return;
     ref.read(logsProvider.notifier).add(log);
     // Timings stay searchable at error level without a popup per slow socket.

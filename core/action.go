@@ -184,7 +184,8 @@ func handleAction(action *Action, result ActionResult) {
 		})
 		return
 	case startLogMethod:
-		handleStartLog()
+		wake, _ := action.Data.(bool)
+		configureLog(wake)
 		result.success(true)
 		return
 	case stopLogMethod:

@@ -57,6 +57,7 @@ func setProbeSleep(data any) bool {
 		power.timer.Stop()
 		power.timer = nil
 	}
+	observePower(asleep)
 	pauseProbes()
 	if !asleep {
 		scheduleWake(seq, 10*time.Second, selectedOnly)

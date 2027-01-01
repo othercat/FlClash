@@ -66,6 +66,64 @@ void main() {
     );
   });
 
+  test('wake markers and fast socket phases use a bounded allowlist', () {
+    const marker =
+        '[Wake timing] 11:22:33.444Z wake elapsed=101ms route=true up=true '
+        'running=true ipv4=true media=active changed=false';
+    tools.record(marker);
+    tools.call('flclash_capture_start', {});
+    tools.record('$marker secret');
+    tools.record(marker.replaceFirst('active', 'invalid'));
+    expect(tools.call('flclash_status', {})['wakeRecords'], 0);
+    for (var i = 0; i < 70; i++) {
+      tools.record(marker);
+    }
+    tools.record(
+      '${entry.replaceFirst('[TCP timing]', '[Wake TCP]')} '
+      'sockets=1 socket_kind=external socket_result=connected budget_wait=1ms '
+      'socket_start=2ms socket=33ms after_connect=4ms socks_handshake=3ms '
+      'redial=won redial_start=12ms redial_decision=23ms',
+    );
+    final sample = tools.call('flclash_timings', {});
+    final tcp = (sample['timings'] as List).single as Fields;
+    expect(tcp['socket_ms'], 33);
+    expect(tcp['budget_wait_ms'], 1);
+    expect(tcp['socketKind'], 'external');
+    expect(tcp['socks_handshake_ms'], 3);
+    expect(tcp['redial'], 'won');
+    expect(tcp['redial_start_ms'], 12);
+    expect(tcp['redial_decision_ms'], 23);
+    expect(parseTcpTiming('$entry redial=secret')!['redial'], isNull);
+    expect(sample['wake'], hasLength(64));
+    tools.call('flclash_capture_stop', {});
+    tools.call('flclash_capture_start', {});
+    expect(tools.call('flclash_timings', {})['wake'], isEmpty);
+  });
+
+  test('records the extra socket independently of the winning one', () {
+    const pick = '$entry redial=original redial_decision=868ms';
+    final timing = parseTcpTiming(
+      '$pick winner_peer=0000000a fresh_status=canceled fresh_stop=race_end '
+      'fresh_peer=0000000b fresh_delay=204us fresh_elapsed=868010us '
+      'fresh_budget=999980us redial_decision=868180us secret=hidden',
+    )!;
+    expect(timing['fresh_status'], 'canceled');
+    expect(timing['fresh_stop'], 'race_end');
+    expect(timing['fresh_delay_us'], 204);
+    expect(timing['fresh_elapsed_us'], 868010);
+    expect(timing['fresh_budget_us'], 999980);
+    expect(timing['redial_decision_us'], 868180);
+    expect(timing['redial_decision_ms'], 868);
+    expect(timing['winner_peer'], '0000000a');
+    expect(timing['fresh_peer'], '0000000b');
+    expect(timing.toString(), isNot(contains('hidden')));
+    final bad = parseTcpTiming(
+      '$pick fresh_status=unknown fresh_stop=hidden fresh_peer=private',
+    )!;
+    expect(bad.containsKey('fresh_status'), isFalse);
+    expect(bad.containsKey('fresh_peer'), isFalse);
+  });
+
   test('bounded input and no arbitrary commands', () {
     for (final args in [
       <String, dynamic>{'seconds': 0},
