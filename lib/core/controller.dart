@@ -308,8 +308,8 @@ class CoreController {
     _interface.resetTraffic();
   }
 
-  void startLog() {
-    _interface.startLog();
+  void startLog({bool wakeDiagnostics = false}) {
+    _interface.startLog(wakeDiagnostics: wakeDiagnostics);
   }
 
   void stopLog() {

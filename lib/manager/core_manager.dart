@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/core/diagnostics_mcp.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
@@ -23,6 +25,56 @@ class CoreManager extends ConsumerStatefulWidget {
 
 class _CoreContainerState extends ConsumerState<CoreManager>
     with CoreEventListener {
+  static const _directory = String.fromEnvironment('FLCLASH_MCP_DIR');
+  DiagnosticTools? _tools;
+  DiagnosticsServer? _server;
+
+  bool get _logging => ref.read(appSettingProvider).openLogs;
+
+  void _syncCapture() {
+    if (_logging || (_tools?.capturing ?? false)) {
+      coreController.startLog(wakeDiagnostics: _tools?.capturing ?? false);
+    } else {
+      coreController.stopLog();
+    }
+  }
+
+  Future<void> _startDiagnostics() async {
+    final home = Platform.environment['HOME'];
+    if (home == null ||
+        _directory.startsWith('/') ||
+        _directory.split('/').contains('..')) {
+      return;
+    }
+    final directory = Directory('$home/$_directory');
+    if (!await File('${directory.path}/listen.json').exists() || !mounted) {
+      return;
+    }
+    final tools = DiagnosticTools(
+      macDns: true,
+      status: () => {
+        'core': ref.read(coreStatusProvider).name,
+        'started': ref.read(isStartProvider),
+        'tun': ref.read(realTunEnableProvider),
+        'systemProxyConfigured': ref.read(networkSettingProvider).systemProxy,
+        'logLevel': ref.read(patchClashConfigProvider).logLevel.name,
+        'userLogging': _logging,
+      },
+      captureChanged: (_) => _syncCapture(),
+    );
+    _tools = tools;
+    final server = _server = DiagnosticsServer(tools);
+    try {
+      await server.start(directory);
+    } on Object {
+      // A missing or invalid diagnostics setup must never break proxy startup.
+      await server.close();
+      tools.dispose();
+      _tools = null;
+      _server = null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return widget.child;
@@ -63,16 +115,17 @@ class _CoreContainerState extends ConsumerState<CoreManager>
       prev,
       next,
     ) {
-      if (next) {
-        coreController.startLog();
-      } else {
-        coreController.stopLog();
-      }
+      _syncCapture();
     }, fireImmediately: true);
+    if (Platform.isMacOS && _directory.isNotEmpty) {
+      unawaited(_startDiagnostics());
+    }
   }
 
   @override
   Future<void> dispose() async {
+    _tools?.dispose();
+    unawaited(_server?.close());
     coreEventManager.removeListener(this);
     super.dispose();
   }
@@ -89,6 +142,13 @@ class _CoreContainerState extends ConsumerState<CoreManager>
 
   @override
   void onLog(Log log) {
+    _tools?.record(log.payload);
+    if (log.payload.startsWith('[Wake DNS] ') ||
+        log.payload.startsWith('[Wake timing] ') ||
+        log.payload.startsWith('[Wake TCP] ')) {
+      return;
+    }
+    if (_tools != null && !_logging) return;
     ref.read(logsProvider.notifier).add(log);
     // Timings stay searchable at error level without a popup per slow socket.
     if (log.logLevel == LogLevel.error &&

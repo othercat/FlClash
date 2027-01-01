@@ -16,6 +16,9 @@ void main() {
     ('udp', true),
   ]) {
     testWidgets('timing ID for $network capture=$capture', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
       final tracker = TrackerInfo(
         id: '0123abcd-1234-4567-89ab-0123456789ab',
         start: DateTime(2026, 12, 31, 10),
@@ -48,13 +51,18 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
-      expect(find.textContaining('2026-12-31 10:00:00'), findsOneWidget);
-      expect(
-        find.textContaining('#0123abcd'),
-        network == 'tcp' && capture ? findsOneWidget : findsNothing,
-      );
-      expect(find.textContaining(tracker.id), findsNothing);
+      // Resize the same detail view through all three layouts and back.
+      for (final width in [380.0, 720.0, 1200.0, 380.0]) {
+        tester.view.physicalSize = Size(width, 760);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('2026-12-31 10:00:00'), findsOneWidget);
+        expect(
+          find.textContaining('#0123abcd'),
+          network == 'tcp' && capture ? findsOneWidget : findsNothing,
+        );
+        expect(find.textContaining(tracker.id), findsNothing);
+      }
     });
   }
 }

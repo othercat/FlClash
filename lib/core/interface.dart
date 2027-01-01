@@ -73,7 +73,7 @@ mixin CoreInterface {
 
   FutureOr<void> resetTraffic();
 
-  FutureOr<void> startLog();
+  FutureOr<void> startLog({bool wakeDiagnostics = false});
 
   FutureOr<void> stopLog();
 
@@ -355,8 +355,8 @@ abstract class CoreHandlerInterface with CoreInterface {
   }
 
   @override
-  FutureOr<void> startLog() {
-    _invoke(method: ActionMethod.startLog);
+  FutureOr<void> startLog({bool wakeDiagnostics = false}) {
+    _invoke(method: ActionMethod.startLog, data: wakeDiagnostics);
   }
 
   @override
