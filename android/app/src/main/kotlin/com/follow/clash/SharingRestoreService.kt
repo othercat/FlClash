@@ -20,6 +20,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -37,6 +38,8 @@ class SharingRestoreService : AccessibilityService() {
         private const val SYSTEM_UI = "com.android.systemui"
         private val USB_LABELS = setOf("USB 共享网络", "USB 网络共享", "USB tethering")
         private const val PAGE = "com.android.settings.Settings\$TetherSettingsActivity"
+        private const val TRANSITION = -1
+        private const val OTHER_WINDOW = -2
         private const val OPEN_LIMIT = 22_000L
         private const val READY_LIMIT = 60_000L
         private var current: SharingRestoreService? = null
@@ -60,6 +63,10 @@ class SharingRestoreService : AccessibilityService() {
     private var openedAt = 0L
     private var sentAt = 0L
     private var pageWindow = -1
+    private var inspectionWindow = -1
+    private var homeState = "idle"
+    private var homeAttempted = false
+    private var homeAt = 0L
     private var sharingConfirmed = false
     private var shadeAt = 0L
     private var guardObserver: ContentObserver? = null
@@ -213,9 +220,26 @@ class SharingRestoreService : AccessibilityService() {
         // Dismissing QS can leave rootInActiveWindow null. Navigation is optional.
         if (RestorePlan.completed(wanted, active, sent, sharingConfirmed)) {
             if (now - sentAt < 850) return schedule(250)
-            finish("restored")
+            // A closing shade can briefly keep focus. Retry observation only,
+            // never the action. A different app or dialog cancels navigation.
+            val focus = runCatching { focusedApplication() }.getOrDefault(OTHER_WINDOW)
+            if (focus == TRANSITION && now - sentAt < 3_000) return schedule(160)
+            val request = wanted
+            val proof = sharingConfirmed && guardObserver != null && guardUnchanged
+            finish("restored", keepGuard = true)
             stage = "network_ready"
-            runCatching { leaveTetherPage() }
+            homeState = "skipped"
+            runCatching {
+                if (RestorePlan.mayReturnHome(request, active, sent, proof && protectedVpn(),
+                        unlocked(), pageWindow, focus, homeAttempted) &&
+                    focusedApplication() == pageWindow && guardUnchanged &&
+                    SystemClock.elapsedRealtime() - sentAt <= 6_000) {
+                    homeAttempted = true
+                    homeAt = SystemClock.elapsedRealtime()
+                    homeState = if (performGlobalAction(GLOBAL_ACTION_HOME)) "sent" else "rejected"
+                }
+            }.onFailure { homeState = "unavailable" }
+            closeTiles()
             return
         }
         if (now - openedAt > OPEN_LIMIT) return finish("page_timeout")
@@ -241,7 +265,8 @@ class SharingRestoreService : AccessibilityService() {
             return schedule(280)
         }
         if (!target.isVisibleToUser || !unlocked() || !protectedVpn()) return finish("guard")
-        if (!share.first.refresh() || !share.first.isChecked) return finish("sharing_unprotected")
+        if (!observeProtection() || !share.first.refresh() || !share.first.isChecked ||
+            !guardUnchanged) return finish("sharing_unprotected")
         if (target.windowId != pageWindow || target.packageName?.toString() != SETTINGS) return finish("focus")
         sent = sent or next
         sentAt = now
@@ -250,33 +275,17 @@ class SharingRestoreService : AccessibilityService() {
         schedule(300)
     }
 
-    // After the transport is restored, act only on the same focused Settings
-    // window with the two known preferences, never on the home screen or another app.
-    private fun leaveTetherPage() {
-        if (pageWindow < 0 || !unlocked()) return
-        val win = windows.singleOrNull { it.id == pageWindow && it.isFocused &&
-            it.type == AccessibilityWindowInfo.TYPE_APPLICATION } ?: return
-        val root = win.getRoot(0) ?: return
-        if (root.packageName != SETTINGS || root.windowId != pageWindow) return
-        val rows = readRows(root) ?: return
-        if (!rows.share.first.isChecked) return
-        val buttons = mutableListOf<AccessibilityNodeInfo>()
-        var budget = 160
-        fun search(n: AccessibilityNodeInfo, depth: Int) {
-            if (--budget < 0 || depth > 18 || n.packageName != SETTINGS ||
-                n.windowId != pageWindow || n.childCount > 36 ||
-                n.viewIdResourceName?.endsWith("/recycler_view") == true) return
-            if (n.className == "android.widget.ImageButton" && n.isClickable &&
-                n.isVisibleToUser && n.isEnabled && n.contentDescription?.toString() in
-                setOf("返回", "向上导航", "返回上一级", "Navigate up", "Back")) buttons.add(n)
-            for (i in 0 until n.childCount) n.getChild(i, 0)?.let { search(it, depth + 1) }
-        }
-        search(root, 0)
-        val back = buttons.singleOrNull() ?: return
-        if (budget < 0 || !unlocked() || !back.refresh() || !back.isVisibleToUser ||
-            back.windowId != pageWindow || back.packageName != SETTINGS ||
-            !windows.any { it.id == pageWindow && it.isFocused }) return
-        if (back.performAction(AccessibilityNodeInfo.ACTION_CLICK)) stage = "returned"
+    // Use the original window ID established by matching BOTH Settings rows.
+    // Query fresh metadata only. The tree can be unavailable after closing QS.
+    private fun focusedApplication(): Int {
+        clearCache()
+        val focused = windows.filter { it.displayId == Display.DEFAULT_DISPLAY && it.isFocused }
+        if (focused.isEmpty()) return TRANSITION
+        val win = focused.singleOrNull() ?: return OTHER_WINDOW
+        if (win.type == AccessibilityWindowInfo.TYPE_SYSTEM) return TRANSITION
+        if (win.type != AccessibilityWindowInfo.TYPE_APPLICATION ||
+            win.isInPictureInPictureMode || win.id < 0) return OTHER_WINDOW
+        return win.id
     }
 
     private data class PageRows(
@@ -363,8 +372,8 @@ class SharingRestoreService : AccessibilityService() {
         return win.getRoot(0)?.takeIf { it.packageName == SYSTEM_UI && it.windowId == win.id }
     }
 
-    private fun openTiles(protection: AccessibilityNodeInfo): Boolean {
-        if (shadeAt != 0L || guardObserver != null || !unlocked()) return false
+    private fun observeProtection(): Boolean {
+        if (guardObserver != null) return guardUnchanged
         // The panel hides the preference from Accessibility. Observe only the
         // protection key before the final on-screen read. Invalidate immediately
         // on any change, even when the value itself is hidden from ordinary apps.
@@ -383,6 +392,11 @@ class SharingRestoreService : AccessibilityService() {
             return false
         }
         guardObserver = observer
+        return true
+    }
+
+    private fun openTiles(protection: AccessibilityNodeInfo): Boolean {
+        if (shadeAt != 0L || !unlocked() || !observeProtection()) return false
         if (!protection.refresh() || !protection.isChecked || !protection.isCheckable ||
             protection.packageName != SETTINGS || !protection.isVisibleToUser ||
             !guardUnchanged || !protectedVpn()) {
@@ -401,10 +415,12 @@ class SharingRestoreService : AccessibilityService() {
         return true
     }
 
-    private fun closeTiles() {
-        guardUnchanged = false
-        guardObserver?.let { runCatching { contentResolver.unregisterContentObserver(it) } }
-        guardObserver = null
+    private fun closeTiles(keepGuard: Boolean = false) {
+        if (!keepGuard) {
+            guardUnchanged = false
+            guardObserver?.let { runCatching { contentResolver.unregisterContentObserver(it) } }
+            guardObserver = null
+        }
         if (shadeAt == 0L) return
         shadeAt = 0L
         runCatching {
@@ -548,13 +564,15 @@ class SharingRestoreService : AccessibilityService() {
         sentAt = now
         status = "requested"
         if (!target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return finish("tile_failed")
-        closeTiles()
+        closeTiles(keepGuard = true)
         schedule(800)
     }
 
     private fun beginInspection() {
         if (!connected || wanted != 0 || shuttingDown || shadeAt != 0L || !unlocked()) return
         handler.removeCallbacks(inspect)
+        inspectionWindow = -1
+        homeState = "inspecting"
         stage = "inspection"
         titles = 0
         controls = 0
@@ -572,24 +590,34 @@ class SharingRestoreService : AccessibilityService() {
             inspectUntil = 0
             return
         }
+        if (inspectionWindow >= 0 && shadeAt == 0L) {
+            val focus = runCatching { focusedApplication() }.getOrDefault(OTHER_WINDOW)
+            if (focus == TRANSITION && now < inspectUntil - 180) {
+                handler.postDelayed(inspect, 160)
+                return
+            }
+            homeState = if (focus == inspectionWindow) "eligible" else "different"
+            inspectUntil = 0
+            return
+        }
         val matched = runCatching {
             if (shadeAt != 0L) return@runCatching usbTile(now) != null
             val root = pageRoot() ?: return@runCatching false
             val rows = readRows(root) ?: return@runCatching false
-            openTiles(rows.share.first)
+            if (openTiles(rows.share.first)) inspectionWindow = root.windowId
             false
         }.getOrElse { stage = "qs_error"; false }
         if (matched) {
             closeTiles()
-            inspectUntil = 0
+            handler.postDelayed(inspect, 900)
         } else handler.postDelayed(inspect, 350)
     }
 
     // Only Settings and SystemUI are subscribed. No event content is consumed.
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
-    private fun finish(result: String) {
-        closeTiles()
+    private fun finish(result: String, keepGuard: Boolean = false) {
+        closeTiles(keepGuard)
         handler.removeCallbacks(check)
         wanted = 0
         status = result
@@ -616,6 +644,7 @@ class SharingRestoreService : AccessibilityService() {
     // ADB dumpsys can inspect the state machine without any screen or network content.
     override fun dump(fd: FileDescriptor, writer: PrintWriter, args: Array<out String>) {
         val flags = VpnProtection.read()
+        writer.println("RestoreHome state=$homeState tries=${if (homeAttempted) 1 else 0} at=$homeAt")
         writer.println("RestoreRows stage=$stage titles=$titles switches=$controls checked=$checked")
         writer.println("RestoreProof always=${flags["always"]} block=${flags["block"]} sharing=${flags["sharing"]} screen=$sharingConfirmed")
         writer.println("RestoreState mode=$status active=$active pending=$wanted sent=$sent bound=$connected vpn=${protectedVpn()} unlocked=${unlocked()}")
