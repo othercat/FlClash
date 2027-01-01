@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sharing_restore_name">FlClash 9RT · Восстановление раздачи</string>
+    <string name="sharing_restore_description">После разблокировки и подключения защищённого VPN сервис восстановит прежнюю раздачу через настройки и быструю панель. При открытии из приложения только проверяет настройки. Не читает уведомления и не сохраняет содержимое экрана.</string>
+</resources>

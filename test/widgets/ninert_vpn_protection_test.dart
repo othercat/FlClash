@@ -94,4 +94,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(await stop, isTrue);
   });
+
+  testWidgets('restore is opt-in, opens only on demand and refreshes', (
+    tester,
+  ) async {
+    var enabled = false;
+    var opens = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'vpnProtection') {
+        return {
+          'always': true,
+          'block': true,
+          'sharing': true,
+          'restore': enabled,
+        };
+      }
+      expect(call.method, 'openSharingRestore');
+      opens++;
+      return true;
+    });
+    await tester.pumpWidget(host);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All three configured'));
+    await tester.pumpAndSettle();
+    expect(find.text('Off'), findsOneWidget);
+    expect(opens, 0);
+    final button = find.text('Manage sharing restore');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(opens, 1);
+    enabled = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('On'), findsNWidgets(4));
+    expect(opens, 1);
+  });
 }

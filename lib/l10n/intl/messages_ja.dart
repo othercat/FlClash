@@ -955,6 +955,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnProtectionGuide": MessageLookupByLibrary.simpleMessage(
       "FlClash 9RT の歯車から最初の 2 項目を有効にします。常時接続は再接続を助け、ブロックは VPN 切断時に通信を遮断します。USB やテザリングには 3 番目の項目も必要です。",
     ),
+    "vpnRestore": MessageLookupByLibrary.simpleMessage("再起動後にテザリングを復元"),
+    "vpnRestoreGuide": MessageLookupByLibrary.simpleMessage(
+      "ロック解除後、3 つの保護設定と VPN 接続を確認し、ユーザー補助でシステム設定とクイック設定から直前の共有を復元します。USB テザリングのタイルは 1 ページ目に残してください。共有設定を開くとスイッチを確認します。ユーザー補助で無効にできます。",
+    ),
+    "vpnRestoreManage": MessageLookupByLibrary.simpleMessage("テザリングの復元を管理"),
+    "vpnRestoreManual": MessageLookupByLibrary.simpleMessage(
+      "システム設定のユーザー補助からテザリングの復元を開いてください。",
+    ),
     "vpnReview": MessageLookupByLibrary.simpleMessage("設定を確認"),
     "vpnShare": MessageLookupByLibrary.simpleMessage("接続中のデバイスに VPN を使用"),
     "vpnTip": MessageLookupByLibrary.simpleMessage("変更はVPN再起動後に有効"),

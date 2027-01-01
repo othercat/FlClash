@@ -4953,6 +4953,46 @@ class AppLocalizations {
       args: [],
     );
   }
+
+  /// `Restore sharing on reboot`
+  String get vpnRestore {
+    return Intl.message(
+      'Restore sharing on reboot',
+      name: 'vpnRestore',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `After unlock, all three protections and a verified VPN are required. Accessibility restores previously active sharing via Settings and Quick Settings. Keep USB tethering on the first page. Opening sharing settings checks the switches. Disable Sharing restore in Accessibility.`
+  String get vpnRestoreGuide {
+    return Intl.message(
+      'After unlock, all three protections and a verified VPN are required. Accessibility restores previously active sharing via Settings and Quick Settings. Keep USB tethering on the first page. Opening sharing settings checks the switches. Disable Sharing restore in Accessibility.',
+      name: 'vpnRestoreGuide',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Manage sharing restore`
+  String get vpnRestoreManage {
+    return Intl.message(
+      'Manage sharing restore',
+      name: 'vpnRestoreManage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open Android Settings, then Accessibility and Sharing restore.`
+  String get vpnRestoreManual {
+    return Intl.message(
+      'Open Android Settings, then Accessibility and Sharing restore.',
+      name: 'vpnRestoreManual',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

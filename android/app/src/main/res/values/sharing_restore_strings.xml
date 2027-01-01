@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sharing_restore_name">FlClash 9RT · Sharing restore</string>
+    <string name="sharing_restore_description">After unlock and protected VPN readiness, restore previously active hotspot or USB tethering via Settings and Quick Settings. Opening tether settings from the app checks the controls only. No notifications are read or screen content saved.</string>
+</resources>

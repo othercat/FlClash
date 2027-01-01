@@ -598,5 +598,9 @@
   "vpnCheckSystem": "Check in Android",
   "vpnOpenSystem": "Open VPN settings",
   "vpnOpenSharing": "Open hotspot & tethering",
-  "vpnManualPath": "Open Settings, then Network & internet and choose VPN or Hotspot & tethering."
+  "vpnManualPath": "Open Settings, then Network & internet and choose VPN or Hotspot & tethering.",
+  "vpnRestore": "Restore sharing on reboot",
+  "vpnRestoreGuide": "After unlock, all three protections and a verified VPN are required. Accessibility restores previously active sharing via Settings and Quick Settings. Keep USB tethering on the first page. Opening sharing settings checks the switches. Disable Sharing restore in Accessibility.",
+  "vpnRestoreManage": "Manage sharing restore",
+  "vpnRestoreManual": "Open Android Settings, then Accessibility and Sharing restore."
 }

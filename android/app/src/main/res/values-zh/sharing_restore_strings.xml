@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sharing_restore_name">FlClash 9RT · 共享恢复</string>
+    <string name="sharing_restore_description">首次解锁且受保护的 VPN 就绪后，在系统共享页和快捷面板恢复重启前开启的热点或 USB 共享。手动从应用打开共享页时只核验开关。不读取通知，不保存屏幕内容。</string>
+</resources>

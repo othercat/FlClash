@@ -1234,6 +1234,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnProtectionGuide": MessageLookupByLibrary.simpleMessage(
       "Нажмите шестерёнку рядом с FlClash 9RT и включите первые два пункта. Постоянная VPN помогает восстановить соединение. Блокировка отключает доступ при обрыве. Для USB и точки доступа включите и третий пункт.",
     ),
+    "vpnRestore": MessageLookupByLibrary.simpleMessage(
+      "Раздача после перезагрузки",
+    ),
+    "vpnRestoreGuide": MessageLookupByLibrary.simpleMessage(
+      "После разблокировки и проверки трёх настроек защиты и VPN служба восстановит прежнюю раздачу через настройки и быструю панель. Оставьте USB-модем на первой странице. При открытии настроек раздачи выполняется проверка. Отключить службу можно в специальных возможностях.",
+    ),
+    "vpnRestoreManage": MessageLookupByLibrary.simpleMessage(
+      "Настроить восстановление",
+    ),
+    "vpnRestoreManual": MessageLookupByLibrary.simpleMessage(
+      "Откройте «Специальные возможности» в настройках и выберите «Восстановление раздачи».",
+    ),
     "vpnReview": MessageLookupByLibrary.simpleMessage("Проверить настройки"),
     "vpnShare": MessageLookupByLibrary.simpleMessage(
       "Использовать VPN для подключённых устройств",

@@ -834,6 +834,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnProtectionGuide": MessageLookupByLibrary.simpleMessage(
       "在 FlClash 9RT 旁点齿轮，开启前两项。始终开启可帮助异常恢复，阻断可在 VPN 中断时断网。使用 USB 共享或热点时还要开启第三项。",
     ),
+    "vpnRestore": MessageLookupByLibrary.simpleMessage("重启后恢复共享"),
+    "vpnRestoreGuide": MessageLookupByLibrary.simpleMessage(
+      "首次解锁且三项保护和 VPN 就绪后，FlClash 通过无障碍服务在系统共享页和快捷面板恢复上次开启的共享。请将「USB 共享网络」留在首屏。打开共享页时会只读核验。可在无障碍设置中关闭「共享恢复」。",
+    ),
+    "vpnRestoreManage": MessageLookupByLibrary.simpleMessage("管理共享恢复"),
+    "vpnRestoreManual": MessageLookupByLibrary.simpleMessage(
+      "请进入系统设置的「无障碍」，找到「共享恢复」。",
+    ),
     "vpnReview": MessageLookupByLibrary.simpleMessage("检查设置"),
     "vpnShare": MessageLookupByLibrary.simpleMessage("对已连接的设备使用 VPN"),
     "vpnTip": MessageLookupByLibrary.simpleMessage("重启VPN后改变生效"),

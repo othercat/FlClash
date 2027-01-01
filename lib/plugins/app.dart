@@ -68,6 +68,17 @@ class App {
     }
   }
 
+  Future<bool> openSharingRestore() async {
+    try {
+      return await methodChannel.invokeMethod<bool>('openSharingRestore') ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   Future<String?> readVpnExit() {
     return methodChannel.invokeMethod<String>('readVpnExit');
   }

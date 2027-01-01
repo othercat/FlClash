@@ -116,6 +116,13 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
+            "openSharingRestore" -> result.success(runCatching {
+                val activity = activityRef?.get() ?: return@runCatching false
+                if (!VpnProtection.supported || Build.VERSION.SDK_INT < 36) return@runCatching false
+                activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    .setPackage("com.android.settings"))
+                true
+            }.getOrDefault(false))
             "vpnProtection" -> result.success(VpnProtection.read())
             "resumeProtectedVpn" -> result.success(
                 VpnProtection.shouldResumeOnOpen(activityRef?.get())

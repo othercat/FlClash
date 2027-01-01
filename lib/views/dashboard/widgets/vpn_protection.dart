@@ -33,6 +33,7 @@ class _VpnProtectionState extends State<VpnProtection> {
   late final AppLifecycleListener _lifecycle;
   Map<String, bool?> _policy = const {};
   bool _manual = false;
+  bool _manualRestore = false;
   int _generation = 0;
 
   @override
@@ -143,6 +144,22 @@ class _VpnProtectionState extends State<VpnProtection> {
             child: Text(l.vpnOpenSharing),
           ),
           if (_manual) Text(l.vpnManualPath),
+          if (_policy['restore'] != null) ...[
+            const Divider(height: 24),
+            _row(l.vpnRestore, _policy['restore']),
+            Text(
+              l.vpnRestoreGuide,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            OutlinedButton(
+              onPressed: () async {
+                final opened = await App().openSharingRestore();
+                if (mounted) setState(() => _manualRestore = !opened);
+              },
+              child: Text(l.vpnRestoreManage),
+            ),
+            if (_manualRestore) Text(l.vpnRestoreManual),
+          ],
         ],
       ),
       actions: [

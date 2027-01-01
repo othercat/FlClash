@@ -84,6 +84,7 @@ internal object VpnProtection {
     fun read(): Map<String, Boolean?> {
         if (!supported || Build.VERSION.SDK_INT < 29) return emptyMap()
         return mapOf(
+            "restore" to if (Build.VERSION.SDK_INT >= 36) SharingRestoreService.connected else null,
             "always" to alwaysOn(),
             "block" to runCatching { query.isLockdownEnabled }.getOrNull(),
             "sharing" to runCatching {
@@ -102,7 +103,9 @@ internal object VpnProtection {
         if (!supported || activity == null) return false
         val action = if (sharing) "android.settings.TETHER_SETTINGS" else Settings.ACTION_VPN_SETTINGS
         return try {
-            activity.startActivity(Intent(action).setPackage("com.android.settings"))
+            activity.startActivity(Intent(action).setPackage("com.android.settings")
+                .addFlags(if (sharing) Intent.FLAG_ACTIVITY_CLEAR_TOP else 0))
+            if (sharing && Build.VERSION.SDK_INT >= 36) SharingRestoreService.inspectNextPage()
             true
         } catch (_: RuntimeException) {
             false

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sharing_restore_name">FlClash 9RT · テザリングの復元</string>
+    <string name="sharing_restore_description">ロック解除後に保護された VPN を確認し、設定とクイック設定で直前のテザリングを復元します。アプリから共有設定を開いた場合は確認のみです。通知を読まず、画面の内容も保存しません。</string>
+</resources>

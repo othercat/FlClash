@@ -1167,6 +1167,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnProtectionGuide": MessageLookupByLibrary.simpleMessage(
       "Tap the gear beside FlClash 9RT and enable the first two options. Always-on helps recovery. Blocking cuts access if the VPN drops. For USB or hotspot sharing, also enable the third option.",
     ),
+    "vpnRestore": MessageLookupByLibrary.simpleMessage(
+      "Restore sharing on reboot",
+    ),
+    "vpnRestoreGuide": MessageLookupByLibrary.simpleMessage(
+      "After unlock, all three protections and a verified VPN are required. Accessibility restores previously active sharing via Settings and Quick Settings. Keep USB tethering on the first page. Opening sharing settings checks the switches. Disable Sharing restore in Accessibility.",
+    ),
+    "vpnRestoreManage": MessageLookupByLibrary.simpleMessage(
+      "Manage sharing restore",
+    ),
+    "vpnRestoreManual": MessageLookupByLibrary.simpleMessage(
+      "Open Android Settings, then Accessibility and Sharing restore.",
+    ),
     "vpnReview": MessageLookupByLibrary.simpleMessage("Review settings"),
     "vpnShare": MessageLookupByLibrary.simpleMessage(
       "Use VPN for connected devices",
