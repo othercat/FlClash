@@ -92,17 +92,6 @@ object State {
         }
     }
 
-    fun handleStartService() {
-        val appPlugin = flutterEngine?.plugin<AppPlugin>()
-        if (appPlugin != null) {
-            appPlugin.requestNotificationsPermission {
-                startService()
-            }
-            return
-        }
-        startService()
-    }
-
     private fun startServiceWithPref() {
         GlobalState.launch {
             runLock.withLock {
@@ -140,7 +129,7 @@ object State {
             initParamsString,
             setupParamsString,
             onStarted = {
-                startService()
+                handleStartService()
             },
             onResult = {
                 if (it.isNotEmpty()) {
@@ -150,7 +139,8 @@ object State {
         )
     }
 
-    private fun startService() {
+    // VPN consent is still required. Notification permission is optional on 9RT.
+    fun handleStartService() {
         GlobalState.launch {
             runLock.withLock {
                 if (runStateFlow.value != RunState.STOP) {

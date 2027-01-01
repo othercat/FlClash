@@ -90,7 +90,9 @@ class _CoreContainerState extends ConsumerState<CoreManager>
   @override
   void onLog(Log log) {
     ref.read(logsProvider.notifier).add(log);
-    if (log.logLevel == LogLevel.error) {
+    // Timings stay searchable at error level without a popup per slow socket.
+    if (log.logLevel == LogLevel.error &&
+        !log.payload.startsWith('[TCP timing] ')) {
       globalState.showNotifier(log.payload);
     }
     super.onLog(log);
