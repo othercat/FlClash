@@ -8,6 +8,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart' as platform;
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
 import 'package:flutter/services.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wifi_ssid/wifi_ssid.dart';
@@ -393,8 +394,7 @@ class NetworkDetection extends _$NetworkDetection
     commonPrint.log('checkIp start');
     state = state.copyWith(isLoading: true, ipInfo: null);
     _preIsStart = isStart;
-    const seed = String.fromEnvironment('NINERT_SEED_SHA256');
-    final useVpn = isStart && Platform.isAndroid && seed.isNotEmpty;
+    final useVpn = isStart && globalState.hasVpnProtection;
     final res = useVpn
         ? await request.checkVpnExit(
             read: () => platform.App().readVpnExit(),

@@ -27,6 +27,12 @@ class GlobalState {
   bool isPre = true;
   late final String coreSHA256;
   late final PackageInfo packageInfo;
+
+  // The installed app ID owns the capability, independently of provisioning.
+  bool get hasVpnProtection =>
+      Platform.isAndroid &&
+      packageInfo.packageName == 'dev.othercat.flclash.ninert';
+
   Function? updateCurrentDelayDebounce;
   late Measure measure;
   late CommonTheme theme;

@@ -139,3 +139,59 @@ func TestInvalidExtensionsFailWithoutLeakingValues(t *testing.T) {
 		})
 	}
 }
+
+func TestPortableRulesAndDesktopOverrides(t *testing.T) {
+	input := []byte(`rules: [z, same, same, a, "MATCH,DIRECT"]
+dns: {enable: true}
+tun: {enable: false}
+x-flclash-desktop:
+  rules-before:
+    a: ["PROCESS-NAME,editor,DIRECT"]
+    z: ["AND,((NETWORK,UDP),(DST-PORT,53)),DIRECT", "PROCESS-NAME,app.exe,DIRECT"]
+  proxy-providers: {sample: {type: inline, payload: []}}
+  dns: {listen: "127.0.0.1:1053"}
+  tun: {stack: gvisor, route-exclude-address: [192.0.2.0/24]}
+  secret: test-value
+`)
+	b, err := ExpandDesktop(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var root map[string]any
+	if err := yaml.Unmarshal(b, &root); err != nil {
+		t.Fatal(err)
+	}
+	want := []any{"AND,((NETWORK,UDP),(DST-PORT,53)),DIRECT", "PROCESS-NAME,app.exe,DIRECT", "z", "same", "same", "PROCESS-NAME,editor,DIRECT", "a", "MATCH,DIRECT"}
+	if !reflect.DeepEqual(root["rules"], want) || root[DesktopKey] != nil {
+		t.Fatal("lost rule priority or leaked extension")
+	}
+	dns := root["dns"].(map[string]any)
+	tun := root["tun"].(map[string]any)
+	if dns["listen"] != "127.0.0.1:1053" || dns["enable"] != true ||
+		tun["stack"] != "gvisor" || tun["enable"] != false || root["secret"] != "test-value" ||
+		len(root["proxy-providers"].(map[string]any)) != 1 {
+		t.Fatal("desktop overrides changed unrelated controls")
+	}
+}
+
+func TestDesktopOverridesFailClosed(t *testing.T) {
+	for _, fragment := range []string{
+		"rules-before: {missing: [private-value]}",
+		"rules-before: {ambiguous: [private-value]}",
+		"rules-before: {end: [false]}",
+		"rules-before: {end: []}",
+		"rules-before: {end: ['MATCH,DIRECT']}",
+		"rules-before: [private-value]",
+		"proxy-providers: {p: private-value}",
+		"proxy-providers: {existing: {type: inline}}",
+		"tun: {enable: true}", "tun: {route-exclude-address: private-value}",
+		"dns: {listen: '0.0.0.0:53'}", "dns: {listen: '127.0.0.1:bad'}",
+		"secret: []", "external-controller: private-value",
+	} {
+		input := []byte("rules: [ambiguous, ambiguous, end]\nproxy-providers: {existing: {type: inline}}\nx-flclash-desktop:\n  " + fragment)
+		b, err := ExpandDesktop(input)
+		if err == nil || b != nil || strings.Contains(err.Error(), "private-value") {
+			t.Fatal("invalid desktop override accepted or disclosed")
+		}
+	}
+}

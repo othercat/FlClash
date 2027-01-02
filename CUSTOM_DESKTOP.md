@@ -1,7 +1,8 @@
 # FlClash 0.8.94 · othercat 桌面定制版
 
-基于官方 `v0.8.94`（`7e7f1f89f363c31bbb7aa5af3f34a8b5c32a7a19`），
-最新 Mac 构建号为 `2026121802`。下文包含 Windows x64 便携版的本地打包说明。
+基于官方 `v0.8.94`（`7e7f1f89f363c31bbb7aa5af3f34a8b5c32a7a19`）。
+macOS、Windows 和 Android 共用 [pubspec.yaml](pubspec.yaml) 的版本与构建号。
+下文包含 Windows x64 便携版的本地打包说明。
 目标为 Apple Silicon macOS，以及 Windows 10/11 x64。
 本次 Apple Silicon 包使用 Xcode 27.3 构建，最低系统为 macOS 12。Windows ARM64 不在本次构建范围内。
 
@@ -37,7 +38,7 @@ DNS 和 DIRECT 规则提供 VPN 兼容。`false` 仍按 YAML 生效，但它关�
 该选项控制内核是否自动绑定出口网卡。需要和实际 VPN、DNS、路由及代理规则一起配置；
 客户端不会把某一家 VPN 或公司域名硬编码进产品。用户的节点、订阅和私人 YAML 不随发行物提供。
 
-每份构建附带 `BUILD-INFO.json` 和 `SHA256SUMS`，可核对源码提交、平台和文件摘要。
+CI 桌面构建附带 `BUILD-INFO.json` 和 `SHA256SUMS`，可核对源码提交、平台和文件摘要。
 产物名称中的 `othercat-yaml4` 用于区分官方版及此前版本。使用官方在线更新会替换本定制修复。
 
 同一份 YAML 可以把旧版 Clash 能读取的节点、分组和 DNS 策略写在标准字段，
@@ -52,6 +53,9 @@ proxies:
   - {name: shared, type: ss, server: example.com, port: 443, cipher: aes-128-gcm, password: example}
 proxy-groups:
   - {name: choose, type: select, proxies: [shared]}
+rules:
+  - DOMAIN-SUFFIX,example.org,choose
+  - MATCH,DIRECT
 dns:
   nameserver-policy:
     '+.example.com': https://dns.example/dns-query
@@ -61,13 +65,27 @@ x-flclash-desktop:
   proxy-order: [desktop, shared] # 可选，必须恰好覆盖全部合并后的节点
   proxy-groups: # 可选，整体替换公共分组，以保留桌面的成员、顺序及默认选择
     - {name: choose, type: select, proxies: [desktop, shared]}
+  rules-before:
+    'DOMAIN-SUFFIX,example.org,choose':
+      - PROCESS-NAME,example.exe,DIRECT
   dns:
     nameserver-policy: # 按域名覆盖公共策略，保留其他 DNS 设置
       '+.example.com': [https://dns.example/dns-query, system]
 ```
 
-扩展只支持以上四个字段；无效类型、重复节点及不完整的顺序表会明确报错，
-不会静默丢弃。手机仍需按各自客户端配置系统 VPN；此扩展不为手机提供桌面 TUN 功能。
+从构建 2027010201 开始，`rules-before` 使用完整的公共规则作键，在它前面依次插入
+`PROCESS-NAME`、`PROCESS-PATH` 或 `AND` 规则。该公共规则必须恰好出现一次。
+修改它时同步更新对应的键。缺失和重名会使导入失败，避免例外规则改变优先级。
+
+桌面扩展还可追加不重名的 `proxy-providers`，设置仅限回环的 `dns.listen`、
+`tun.stack`、`tun.route-exclude-address` 和私有 `secret`。启用 TUN、控制接口和局域网
+代理仍由本机开关决定。Windows 和 macOS 的 HTTP 提供方缓存路径由客户端按配置生成。
+Android 和 Linux 读公共段。手机按系统授权启用 VPN。[9RT 构建和升级](android/9RT.md)
+沿用原签名和包名。旧定制桌面版本会拒绝未知扩展字段，升级前保留旧 YAML。
+
+Shadowrocket 通过“配置”页从文件导入公共段，检查能否编译、查看策略组和规则，
+再验证实际分流。仅在首页看到节点不能证明分流和 DNS 已生效。整份文件包含私有内容，
+忽略扩展的客户端也能读到文件中的原文。
 私有配置仅在本机验证，不上传到转换服务或源码仓库。
 
 开发验证：

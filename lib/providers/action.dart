@@ -216,8 +216,7 @@ class SetupAction extends _$SetupAction {
     }
     var status = isStart || ref.read(appSettingProvider).autoRun;
     if (!status &&
-        const bool.hasEnvironment('NINERT_SEED_SHA256') &&
-        system.isAndroid &&
+        globalState.hasVpnProtection &&
         ref.read(vpnSettingProvider).enable &&
         ref.read(currentProfileProvider) != null) {
       final request = _request;

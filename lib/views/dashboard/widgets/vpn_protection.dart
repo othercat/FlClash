@@ -4,8 +4,6 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:flutter/material.dart';
 
-const hasVpnProtection = bool.hasEnvironment('NINERT_SEED_SHA256');
-
 Future<bool> keepManagedVpn(BuildContext context) async {
   final policy = await App().vpnProtection();
   if (!context.mounted) return true;

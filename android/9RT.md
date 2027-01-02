@@ -1,9 +1,36 @@
 # FlClash 9RT · VPN and tethering recovery
 
-This branch targets the dedicated Android build with [the 9RT entry point](../lib/main_9rt.dart).
+The default [Flutter entry point](../lib/main.dart) builds the standard client.
+Use the [9RT entry point](../lib/main_9rt.dart) for an arm64 release that can
+upgrade an existing 9RT install. Both builds take their version from pubspec.yaml.
 Profiles, provisioning data and signing material stay outside the repository.
 The client uses the Android VPN service. Downstream clients use the phone as their
 gateway with automatic DNS and no manual HTTP proxy.
+
+## Build and upgrade
+
+With the project SDK and NDK selected, build the dedicated target. Prevent
+Flutter from adding ABIs that have no corresponding core.
+
+```sh
+env 'ORG_GRADLE_PROJECT_disable-abi-filtering=true' flutter build apk --release \
+  --target-platform android-arm64 --target lib/main_9rt.dart --dart-define=APP_ENV=stable
+```
+
+Gradle selects `dev.othercat.flclash.ninert` by the target path. Only this
+release registers the optional accessibility service. Sign the unsigned APK
+off-tree with the same 9RT signing identity. Check the package ID, a higher
+version code, signer, ABI and alignment before installing in place.
+Keep app data and the previous APK. Android can block a downgrade to an older
+version code. For a rollback that retains data, rebuild the previous source
+with the same signer and a version code accepted by the device.
+
+The dashboard, exit check and recovery use the installed package identity.
+They work without `NINERT_SEED_SHA256`. That optional define is reserved for
+the existing first-install workflow. Omit it for ordinary upgrades and import
+the shared YAML as a local profile when needed. Verify the selected profile,
+VPN, DNS and sharing policy after updating. An update does not replace a
+previously imported profile or grant accessibility access.
 
 ## Protect a shared connection
 

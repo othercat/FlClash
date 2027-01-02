@@ -52,7 +52,7 @@ class _StartButtonState extends ConsumerState<StartButton>
 
   Future<void> handleSwitchStart() async {
     if (_checking) return;
-    if (hasVpnProtection && isStart) {
+    if (globalState.hasVpnProtection && isStart) {
       _checking = true;
       try {
         if (await keepManagedVpn(context) || !mounted || !isStart) return;

@@ -286,7 +286,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                       },
                     ),
                   )
-                : hasVpnProtection
+                : globalState.hasVpnProtection
                 ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [const VpnProtection(), grid],

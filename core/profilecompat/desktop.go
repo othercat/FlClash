@@ -4,6 +4,8 @@ package profilecompat
 import (
 	"errors"
 	"fmt"
+	"net/netip"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -29,7 +31,8 @@ func ExpandDesktop(input []byte) ([]byte, error) {
 	}
 	for key := range ext {
 		switch key {
-		case "proxies", "proxy-order", "proxy-groups", "dns":
+		case "proxies", "proxy-order", "proxy-groups", "proxy-providers",
+			"rules-before", "dns", "tun", "secret":
 		default:
 			return nil, schemaError("unsupported extension field")
 		}
@@ -81,15 +84,90 @@ func ExpandDesktop(input []byte) ([]byte, error) {
 		// without changing a group's position or default selection on desktop.
 		root["proxy-groups"] = list
 	}
+	if providers, present := ext["proxy-providers"]; present {
+		extra, ok := providers.(map[string]any)
+		if !ok {
+			return nil, schemaError("proxy-providers must be a mapping")
+		}
+		base, err := optionalMap(root, "proxy-providers")
+		if err != nil {
+			return nil, err
+		}
+		for name, provider := range extra {
+			_, duplicate := base[name]
+			if _, ok := provider.(map[string]any); !ok || name == "" || duplicate {
+				return nil, schemaError("providers require unique names and mappings")
+			}
+			base[name] = provider
+		}
+	}
+	if before, present := ext["rules-before"]; present {
+		rules, err := insertRules(root["rules"], before)
+		if err != nil {
+			return nil, err
+		}
+		root["rules"] = rules
+	}
+	if value, present := ext["secret"]; present {
+		secret, ok := value.(string)
+		if !ok || secret == "" || root["secret"] != nil {
+			return nil, schemaError("expected one nonempty desktop secret")
+		}
+		root["secret"] = secret
+	}
+	if tun, present := ext["tun"]; present {
+		overlay, ok := tun.(map[string]any)
+		if !ok {
+			return nil, schemaError("extension tun must be a mapping")
+		}
+		base, err := optionalMap(root, "tun")
+		if err != nil {
+			return nil, err
+		}
+		for key, value := range overlay {
+			switch key {
+			case "stack":
+				if value != "gvisor" && value != "system" && value != "mixed" {
+					return nil, schemaError("invalid desktop stack")
+				}
+			case "route-exclude-address":
+				addresses, ok := value.([]any)
+				if !ok {
+					return nil, schemaError("expected a list of excluded prefixes")
+				}
+				for _, address := range addresses {
+					s, _ := address.(string)
+					if _, err := netip.ParsePrefix(s); err != nil {
+						return nil, schemaError("invalid excluded prefix")
+					}
+				}
+			default:
+				return nil, schemaError("unsupported desktop tun field")
+			}
+			base[key] = value
+		}
+	}
 	if dns, present := ext["dns"]; present {
 		overlay, ok := dns.(map[string]any)
 		if !ok {
 			return nil, schemaError("extension dns must be a mapping")
 		}
 		for key := range overlay {
-			if key != "nameserver-policy" {
-				return nil, schemaError("extension dns only supports nameserver-policy")
+			if key != "nameserver-policy" && key != "listen" {
+				return nil, schemaError("unsupported desktop dns field")
 			}
+		}
+		if value, present := overlay["listen"]; present {
+			s, _ := value.(string)
+			addr, err := netip.ParseAddrPort(s)
+			if err != nil || !addr.Addr().IsLoopback() || addr.Port() == 0 {
+				return nil, schemaError("desktop DNS must listen on loopback")
+			}
+			base, err := optionalMap(root, "dns")
+			if err != nil {
+				return nil, err
+			}
+			base["listen"] = s
 		}
 		if policy, present := overlay["nameserver-policy"]; present {
 			entries, ok := policy.(map[string]any)
@@ -120,6 +198,49 @@ func ExpandDesktop(input []byte) ([]byte, error) {
 		return nil, schemaError("cannot encode expanded profile")
 	}
 	return output, nil
+}
+
+// Anchor each block on an exact common rule. Numeric offsets would silently
+// move desktop exceptions when someone edits the shared list.
+func insertRules(raw, before any) ([]any, error) {
+	rules, ok := raw.([]any)
+	blocks, valid := before.(map[string]any)
+	if !ok || !valid {
+		return nil, schemaError("rules-before requires a rule list and a mapping")
+	}
+	seen := make(map[string]bool, len(blocks))
+	out := make([]any, 0, len(rules))
+	for _, rawRule := range rules {
+		rule, ok := rawRule.(string)
+		if !ok || rule == "" {
+			return nil, schemaError("expected nonempty common rules")
+		}
+		if rawBlock, found := blocks[rule]; found {
+			block, ok := rawBlock.([]any)
+			if !ok || len(block) == 0 || seen[rule] {
+				return nil, schemaError("expected one nonempty block per unique anchor")
+			}
+			seen[rule] = true
+			for _, item := range block {
+				line, _ := item.(string)
+				kind, _, hasComma := strings.Cut(line, ",")
+				switch strings.TrimSpace(kind) {
+				case "PROCESS-NAME", "PROCESS-PATH", "AND":
+					if !hasComma {
+						return nil, schemaError("invalid desktop rule")
+					}
+				default:
+					return nil, schemaError("unsupported desktop rule type")
+				}
+				out = append(out, line)
+			}
+		}
+		out = append(out, rule)
+	}
+	if len(seen) != len(blocks) {
+		return nil, schemaError("missing desktop rule anchor")
+	}
+	return out, nil
 }
 
 func namedList(value any, field string, optional bool) ([]any, error) {
