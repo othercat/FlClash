@@ -602,5 +602,8 @@
   "vpnRestore": "Restore sharing on reboot",
   "vpnRestoreGuide": "After unlock, all three protections and a verified VPN are required. Accessibility restores previously active sharing via Settings and Quick Settings. Keep USB tethering on the first page. Opening sharing settings checks the switches. Disable Sharing restore in Accessibility.",
   "vpnRestoreManage": "Manage sharing restore",
+  "vpnRestoreDisconnected": "Sharing restore is disconnected",
+  "vpnRestoreReconnect": "Hotspot and USB tethering cannot resume automatically after a restart. In Accessibility, select FlClash 9RT · Sharing restore and turn on the main switch.",
+  "vpnRestoreOpenAccess": "Open Accessibility",
   "vpnRestoreManual": "Open Android Settings, then Accessibility and Sharing restore."
 }

@@ -602,5 +602,8 @@
   "vpnRestore": "重启后恢复共享",
   "vpnRestoreGuide": "首次解锁且三项保护和 VPN 就绪后，FlClash 通过无障碍服务在系统共享页和快捷面板恢复上次开启的共享。请将「USB 共享网络」留在首屏。打开共享页时会只读核验。可在无障碍设置中关闭「共享恢复」。",
   "vpnRestoreManage": "管理共享恢复",
+  "vpnRestoreDisconnected": "共享恢复未连接",
+  "vpnRestoreReconnect": "重启后无法自动恢复热点和 USB 共享。请在系统无障碍设置中找到「FlClash 9RT · 共享恢复」，打开顶部的使用开关。",
+  "vpnRestoreOpenAccess": "打开无障碍设置",
   "vpnRestoreManual": "请进入系统设置的「无障碍」，找到「共享恢复」。"
 }

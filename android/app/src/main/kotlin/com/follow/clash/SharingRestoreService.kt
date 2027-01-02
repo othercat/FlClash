@@ -34,6 +34,13 @@ import java.net.Inet4Address
  */
 class SharingRestoreService : AccessibilityService() {
     companion object {
+        private const val STORE = "sharing_restore"
+
+        // The service only writes a boot number after the owner has opted in.
+        // Reuse that record across upgrades and process death. Never enable a service here.
+        fun wasUsed(context: Context): Boolean =
+            context.getSharedPreferences(STORE, Context.MODE_PRIVATE).contains("boot")
+
         private const val SETTINGS = "com.android.settings"
         private const val SYSTEM_UI = "com.android.systemui"
         private val USB_LABELS = setOf("USB 共享网络", "USB 网络共享", "USB tethering")
@@ -53,7 +60,7 @@ class SharingRestoreService : AccessibilityService() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private val pref by lazy { getSharedPreferences("sharing_restore", MODE_PRIVATE) }
+    private val pref by lazy { getSharedPreferences(STORE, MODE_PRIVATE) }
     private var boot = -1
     private var active = -1
     private var wanted = 0

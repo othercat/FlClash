@@ -31,6 +31,8 @@ ordinary network. Other destinations can match different profile rules.
 - **Android force-stops the whole app.** Open FlClash again. On initialization the
   app checks the policy, existing consent, selected profile and active VPNs before
   requesting a connection. It cannot schedule a restart while force-stopped.
+  Android may also disable **Sharing restore**. The VPN can reconnect while
+  automatic tethering after the next reboot remains unavailable.
 - **Phone reboots.** Optional sharing restore uses the previous boot's actual
   tethering state. Enable **Sharing restore** in Android Accessibility through
   **Manage sharing restore**. Keep the USB tethering tile on the first Quick
@@ -48,6 +50,19 @@ callbacks and requests Home at most once if the original Settings window still h
 focus. Missing or ambiguous controls can prevent restoration. A client that joined
 another Wi-Fi network may need to select the hotspot again. Disable **Sharing
 restore** in Android Accessibility to opt out. This leaves Android's VPN policy intact.
+
+## If the dashboard says “Sharing restore is disconnected”
+
+The dashboard checks on launch and resume. If a previously used service remains
+disconnected after a short recheck, it shows a silent reminder. This can also
+happen after you turn the service off yourself. Dismiss the reminder if you want
+to keep it off.
+
+To restore automatic tethering, tap **Open Accessibility**, select **FlClash 9RT ·
+Sharing restore**, and turn on the main service switch. Confirm the system prompt
+if shown. The shortcut is optional. Return to FlClash and check that the reminder
+clears once the service reconnects. If the button cannot open Settings, go to
+**Android Settings → Accessibility** manually. FlClash cannot grant itself access.
 
 ## Offline checks
 

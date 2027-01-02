@@ -85,6 +85,9 @@ internal object VpnProtection {
         if (!supported || Build.VERSION.SDK_INT < 29) return emptyMap()
         return mapOf(
             "restore" to if (Build.VERSION.SDK_INT >= 36) SharingRestoreService.connected else null,
+            "restoreUsed" to if (Build.VERSION.SDK_INT >= 36) runCatching {
+                SharingRestoreService.wasUsed(GlobalState.application)
+            }.getOrNull() else null,
             "always" to alwaysOn(),
             "block" to runCatching { query.isLockdownEnabled }.getOrNull(),
             "sharing" to runCatching {

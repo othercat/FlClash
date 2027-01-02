@@ -4984,6 +4984,36 @@ class AppLocalizations {
     );
   }
 
+  /// `Sharing restore is disconnected`
+  String get vpnRestoreDisconnected {
+    return Intl.message(
+      'Sharing restore is disconnected',
+      name: 'vpnRestoreDisconnected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Hotspot and USB tethering cannot resume automatically after a restart. In Accessibility, select FlClash 9RT · Sharing restore and turn on the main switch.`
+  String get vpnRestoreReconnect {
+    return Intl.message(
+      'Hotspot and USB tethering cannot resume automatically after a restart. In Accessibility, select FlClash 9RT · Sharing restore and turn on the main switch.',
+      name: 'vpnRestoreReconnect',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open Accessibility`
+  String get vpnRestoreOpenAccess {
+    return Intl.message(
+      'Open Accessibility',
+      name: 'vpnRestoreOpenAccess',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Open Android Settings, then Accessibility and Sharing restore.`
   String get vpnRestoreManual {
     return Intl.message(

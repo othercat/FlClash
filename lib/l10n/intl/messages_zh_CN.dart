@@ -835,12 +835,17 @@ class MessageLookup extends MessageLookupByLibrary {
       "在 FlClash 9RT 旁点齿轮，开启前两项。始终开启可帮助异常恢复，阻断可在 VPN 中断时断网。使用 USB 共享或热点时还要开启第三项。",
     ),
     "vpnRestore": MessageLookupByLibrary.simpleMessage("重启后恢复共享"),
+    "vpnRestoreDisconnected": MessageLookupByLibrary.simpleMessage("共享恢复未连接"),
     "vpnRestoreGuide": MessageLookupByLibrary.simpleMessage(
       "首次解锁且三项保护和 VPN 就绪后，FlClash 通过无障碍服务在系统共享页和快捷面板恢复上次开启的共享。请将「USB 共享网络」留在首屏。打开共享页时会只读核验。可在无障碍设置中关闭「共享恢复」。",
     ),
     "vpnRestoreManage": MessageLookupByLibrary.simpleMessage("管理共享恢复"),
     "vpnRestoreManual": MessageLookupByLibrary.simpleMessage(
       "请进入系统设置的「无障碍」，找到「共享恢复」。",
+    ),
+    "vpnRestoreOpenAccess": MessageLookupByLibrary.simpleMessage("打开无障碍设置"),
+    "vpnRestoreReconnect": MessageLookupByLibrary.simpleMessage(
+      "重启后无法自动恢复热点和 USB 共享。请在系统无障碍设置中找到「FlClash 9RT · 共享恢复」，打开顶部的使用开关。",
     ),
     "vpnReview": MessageLookupByLibrary.simpleMessage("检查设置"),
     "vpnShare": MessageLookupByLibrary.simpleMessage("对已连接的设备使用 VPN"),

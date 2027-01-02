@@ -1170,6 +1170,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnRestore": MessageLookupByLibrary.simpleMessage(
       "Restore sharing on reboot",
     ),
+    "vpnRestoreDisconnected": MessageLookupByLibrary.simpleMessage(
+      "Sharing restore is disconnected",
+    ),
     "vpnRestoreGuide": MessageLookupByLibrary.simpleMessage(
       "After unlock, all three protections and a verified VPN are required. Accessibility restores previously active sharing via Settings and Quick Settings. Keep USB tethering on the first page. Opening sharing settings checks the switches. Disable Sharing restore in Accessibility.",
     ),
@@ -1178,6 +1181,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "vpnRestoreManual": MessageLookupByLibrary.simpleMessage(
       "Open Android Settings, then Accessibility and Sharing restore.",
+    ),
+    "vpnRestoreOpenAccess": MessageLookupByLibrary.simpleMessage(
+      "Open Accessibility",
+    ),
+    "vpnRestoreReconnect": MessageLookupByLibrary.simpleMessage(
+      "Hotspot and USB tethering cannot resume automatically after a restart. In Accessibility, select FlClash 9RT · Sharing restore and turn on the main switch.",
     ),
     "vpnReview": MessageLookupByLibrary.simpleMessage("Review settings"),
     "vpnShare": MessageLookupByLibrary.simpleMessage(

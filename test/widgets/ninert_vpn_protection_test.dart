@@ -131,4 +131,92 @@ void main() {
     expect(find.text('On'), findsNWidgets(4));
     expect(opens, 1);
   });
+
+  testWidgets(
+    'a lost binding is explained without opening settings on its own',
+    (tester) async {
+      var enabled = false;
+      var opened = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'vpnProtection') {
+          return {
+            'always': true,
+            'block': true,
+            'sharing': true,
+            'restoreUsed': true,
+            'restore': enabled,
+          };
+        }
+        expect(call.method, 'openSharingRestore');
+        opened++;
+        return false;
+      });
+      await tester.pumpWidget(host);
+      await tester.pump();
+      final notice = find.text('Sharing restore is disconnected');
+      expect(notice, findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(notice, findsOneWidget);
+      expect(find.text('All three configured'), findsOneWidget);
+      expect(opened, 0);
+      await tester.tap(find.text('Open Accessibility'));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+      expect(
+        find.textContaining('Open Android Settings, then'),
+        findsOneWidget,
+      );
+      enabled = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(find.text('Open Accessibility'), findsNothing);
+      expect(opened, 1);
+    },
+  );
+
+  testWidgets('first use and a transient bind delay stay quiet', (
+    tester,
+  ) async {
+    var used = false;
+    var bound = false;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'vpnProtection');
+      return {'restoreUsed': used, 'restore': bound};
+    });
+    await tester.pumpWidget(host);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Open Accessibility'), findsNothing);
+    used = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    bound = true;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Open Accessibility'), findsNothing);
+  });
+
+  testWidgets('a reminder can be dismissed and retries end', (tester) async {
+    var reads = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'vpnProtection');
+      reads++;
+      return {'restoreUsed': true, 'restore': false};
+    });
+    await tester.pumpWidget(host);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 20));
+    expect(reads, 3);
+    expect(find.text('Open Accessibility'), findsNothing);
+  });
 }

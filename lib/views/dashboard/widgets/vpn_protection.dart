@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:flutter/material.dart';
@@ -35,26 +37,108 @@ class _VpnProtectionState extends State<VpnProtection> {
   bool _manual = false;
   bool _manualRestore = false;
   int _generation = 0;
+  Timer? _retry;
+  bool _notice = false;
+  bool _dismissed = false;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _refresh);
+    _lifecycle = AppLifecycleListener(onResume: _refresh, onHide: _cancelCheck);
     _refresh();
   }
 
   @override
   void dispose() {
+    _cancelCheck();
     _lifecycle.dispose();
     super.dispose();
   }
 
-  Future<void> _refresh() async {
-    final generation = ++_generation;
+  void _cancelCheck() {
+    _generation++;
+    _retry?.cancel();
+  }
+
+  void _refresh() {
+    _cancelCheck();
+    unawaited(_readPolicy(_generation, 0));
+  }
+
+  Future<void> _readPolicy(int generation, int attempt) async {
     final policy = await App().vpnProtection();
-    if (mounted && generation == _generation) {
-      setState(() => _policy = policy);
+    if (!mounted || generation != _generation) return;
+    final missing = policy['restoreUsed'] == true && policy['restore'] == false;
+    setState(() {
+      _policy = policy;
+      if (policy['restore'] == true) {
+        _dismissed = false;
+        _manualRestore = false;
+      }
+      _notice = missing && (attempt > 0 || _notice);
+    });
+    // A cold start can briefly precede Android's service binding. Recheck a
+    // bounded number of times, without polling the app in the background.
+    if (missing && attempt < 2) {
+      _retry = Timer(
+        Duration(seconds: attempt == 0 ? 1 : 3),
+        () => unawaited(_readPolicy(generation, attempt + 1)),
+      );
     }
+  }
+
+  Future<void> _manageRestore() async {
+    final opened = await App().openSharingRestore();
+    if (mounted) setState(() => _manualRestore = !opened);
+  }
+
+  Widget _restoreNotice() {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: colors.errorContainer,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l.vpnRestoreDisconnected,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: colors.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
+                    color: colors.onErrorContainer,
+                    onPressed: () => setState(() => _dismissed = true),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              Text(
+                _manualRestore ? l.vpnRestoreManual : l.vpnRestoreReconnect,
+                style: TextStyle(color: colors.onErrorContainer),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.tonal(
+                onPressed: _manageRestore,
+                child: Text(l.vpnRestoreOpenAccess),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _open(bool sharing) async {
@@ -99,7 +183,7 @@ class _VpnProtectionState extends State<VpnProtection> {
     final share = _policy['sharing'];
     final ready = always == true && block == true && share == true;
     if (!widget.details) {
-      return Padding(
+      final protection = Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: Material(
           color: context.colorScheme.surfaceContainer,
@@ -116,6 +200,11 @@ class _VpnProtectionState extends State<VpnProtection> {
             onTap: () => _details(context),
           ),
         ),
+      );
+      if (!_notice || _dismissed) return protection;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [_restoreNotice(), protection],
       );
     }
     return AlertDialog(
@@ -152,10 +241,7 @@ class _VpnProtectionState extends State<VpnProtection> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             OutlinedButton(
-              onPressed: () async {
-                final opened = await App().openSharingRestore();
-                if (mounted) setState(() => _manualRestore = !opened);
-              },
+              onPressed: _manageRestore,
               child: Text(l.vpnRestoreManage),
             ),
             if (_manualRestore) Text(l.vpnRestoreManual),
